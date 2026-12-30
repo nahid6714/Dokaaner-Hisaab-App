@@ -50,7 +50,8 @@ jobs:
       - name: Read version
         id: version
         run: |
-          echo "name=$(python3 -c \"import json;print(json.load(open('version.json'))['versionName'])\")" >> "$GITHUB_OUTPUT"
+          VERSION=$(python3 -c 'import json; print(json.load(open("version.json"))["versionName"])') 
+          echo "name=$VERSION" >> "$GITHUB_OUTPUT"
       - name: Publish release
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
