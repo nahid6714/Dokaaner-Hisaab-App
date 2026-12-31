@@ -695,8 +695,8 @@ class MainActivity : ComponentActivity() {
         val card = cardView()
         card.addView(label("সব মিলিয়ে হিসাব", 18f, textMain, true))
         fun line(sign: String, name: String, amount: Int, color: Int) {
-            card.addView(row(label("$sign  $name", 15f, textMain),
-                label(taka(amount), 16f, color, true)).apply { setPadding(0, 10, 0, 10) })
+            card.addView(row(label(name, 15f, textMain),
+                label("$sign " + taka(amount), 16f, color, true)).apply { setPadding(0, 10, 0, 10) })
         }
         line("＋", "ক্যাশ ইন", cashInTotal(), green)
         line("−", "ক্যাশ আউট", totalOf("cash_out"), red)
@@ -1188,15 +1188,16 @@ class MainActivity : ComponentActivity() {
         text("সব মিলিয়ে হিসাব", margin + 28, y + 62, 34f, ink, true)
         var sy = y + 128f
         val rows = listOf(
-            Triple("＋  ক্যাশ ইন", cashInTotal(), green),
-            Triple("−  ক্যাশ আউট", totalOf("cash_out"), red),
-            Triple("＋  প্রিন্ট", totalOf("print"), Color.rgb(0, 122, 255)),
-            Triple("＋  মোবাইল রিচার্জ", totalOf("recharge"), Color.rgb(0, 199, 190)),
-            Triple("＋  Send Money", totalOf("send"), Color.rgb(255, 149, 0))
+            Triple("＋|ক্যাশ ইন", cashInTotal(), green),
+            Triple("−|ক্যাশ আউট", totalOf("cash_out"), red),
+            Triple("＋|প্রিন্ট", totalOf("print"), Color.rgb(0, 122, 255)),
+            Triple("＋|মোবাইল রিচার্জ", totalOf("recharge"), Color.rgb(0, 199, 190)),
+            Triple("＋|Send Money", totalOf("send"), Color.rgb(255, 149, 0))
         )
         for ((name, amount, color) in rows) {
-            text(name, margin + 28, sy, 30f, ink)
-            right(taka(amount), width - margin - 28, sy, 32f, color, true)
+            val parts = name.split("|")
+            text(parts[1], margin + 28, sy, 30f, ink)
+            right(parts[0] + " " + taka(amount), width - margin - 28, sy, 32f, color, true)
             sy += 56f
         }
         text("ক্যাশ মোট", margin + 28, y + summaryH - 32, 32f, ink, true)
