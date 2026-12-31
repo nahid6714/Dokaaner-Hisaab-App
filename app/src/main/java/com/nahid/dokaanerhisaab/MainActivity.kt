@@ -80,7 +80,16 @@ class MainActivity : ComponentActivity() {
     private val entries = mutableListOf<Entry>()
     private var dark = true
     private var currentDate: String = todayStr()
-    private var expandedType: String? = null
+    // Which shortcut details are open. Persisted in prefs, so the choice
+    // (all open / all closed / some open) survives closing the app.
+    private val expandedTypes = mutableSetOf<String>()
+    private val allDetailTypes = listOf(
+        "cash_in", "cash_out", "print", "recharge", "send", "held"
+    )
+
+    private fun saveExpanded() {
+        prefs.edit().putStringSet("expanded_types", HashSet(expandedTypes)).apply()
+    }
 
     private lateinit var content: LinearLayout
     private lateinit var rootFrame: FrameLayout
@@ -109,6 +118,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         dark = prefs.getBoolean("dark", true)
+        expandedTypes.addAll(
+            (prefs.getStringSet("expanded_types", emptySet()) ?: emptySet())
+                .filter { it in allDetailTypes }
+        )
         load()
         buildUi()
         render()
@@ -523,8 +536,42 @@ class MainActivity : ComponentActivity() {
         hero.addView(heroSub)
         content.addView(hero)
 
+        // All-open / all-closed toggle (iOS segmented pill). The choice is
+        // saved, so it stays as left when the app is reopened. Tapping a
+        // single tile below still opens/closes just that one.
+        val allOpen = expandedTypes.containsAll(allDetailTypes)
+        val allClosed = expandedTypes.isEmpty()
+        val toggleBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = rounded(card, 56f)
+            setPadding(10, 10, 10, 10)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(0, 0, 0, 16) }
+        }
+        fun toggleBtn(text: String, active: Boolean, action: () -> Unit) =
+            label(text, 15f, if (active) Color.WHITE else textMuted, true).apply {
+                gravity = Gravity.CENTER
+                background = rounded(if (active) accent else Color.TRANSPARENT, 46f)
+                setPadding(20, 22, 20, 22)
+                layoutParams = LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+                )
+                setOnClickListener { action() }
+            }
+        toggleBar.addView(toggleBtn("সব খোলা", allOpen) {
+            expandedTypes.clear()
+            expandedTypes.addAll(allDetailTypes)
+            saveExpanded(); render()
+        })
+        toggleBar.addView(toggleBtn("সব বন্ধ", allClosed) {
+            expandedTypes.clear()
+            saveExpanded(); render()
+        })
+        content.addView(toggleBar)
+
         // Shortcut tiles: tap tile = open/close that type's detail below;
-        // small + at top corner = add/edit. Detail normally hidden.
+        // small + at top corner = add/edit.
         val tileData = listOf(
             Triple("cash_in", "ক্যাশ ইন", green),
             Triple("cash_out", "ক্যাশ আউট", red),
@@ -550,13 +597,14 @@ class MainActivity : ComponentActivity() {
                 val tile = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     background = rounded(card, 40f,
-                        if (expandedType == type) color else Color.TRANSPARENT)
+                        if (type in expandedTypes) color else Color.TRANSPARENT)
                     setPadding(26, 24, 26, 24)
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                         .apply { setMargins(5, 0, 5, 0) }
                     setOnClickListener {
-                        expandedType = if (expandedType == type) null else type
-                        render()
+                        if (type in expandedTypes) expandedTypes.remove(type)
+                        else expandedTypes.add(type)
+                        saveExpanded(); render()
                     }
                 }
                 val tileHead = LinearLayout(this).apply {
@@ -581,19 +629,29 @@ class MainActivity : ComponentActivity() {
                 })
                 tile.addView(tileHead)
                 tile.addView(label(taka(amount), 17f, color, true).apply { setPadding(0, 8, 0, 4) })
-                tile.addView(label("${bn(count)}টা লাইন", 12f, textMuted))
+                tile.addView(label(
+                    "${bn(count)}টা লাইন  ${if (type in expandedTypes) "▾ খোলা" else "▸ বন্ধ"}",
+                    12f, if (type in expandedTypes) color else textMuted))
                 tiles.addView(tile)
             }
             content.addView(tiles)
         }
-        // Detail of the tapped shortcut only; normally nothing below tiles.
-        when (expandedType) {
-            "cash_in" -> content.addView(cashInCard())
-            "cash_out" -> content.addView(simpleCard("ক্যাশ আউট", "cash_out", red))
-            "print" -> content.addView(simpleCard("প্রিন্ট", "print", Color.rgb(0, 122, 255)))
-            "recharge" -> content.addView(simpleCard("মোবাইল রিচার্জ", "recharge", Color.rgb(0, 199, 190)))
-            "send" -> content.addView(simpleCard("Send Money", "send", Color.rgb(255, 149, 0)))
-            "held" -> content.addView(heldCard())
+        // Details of every open shortcut, in tile order, below the tiles.
+        // All open = the full old view (with the summary at the end);
+        // all closed = tiles only.
+        for (type in allDetailTypes) {
+            if (type !in expandedTypes) continue
+            when (type) {
+                "cash_in" -> content.addView(cashInCard())
+                "cash_out" -> content.addView(simpleCard("ক্যাশ আউট", "cash_out", red))
+                "print" -> content.addView(simpleCard("প্রিন্ট", "print", Color.rgb(0, 122, 255)))
+                "recharge" -> content.addView(simpleCard("মোবাইল রিচার্জ", "recharge", Color.rgb(0, 199, 190)))
+                "send" -> content.addView(simpleCard("Send Money", "send", Color.rgb(255, 149, 0)))
+                "held" -> content.addView(heldCard())
+            }
+        }
+        if (expandedTypes.containsAll(allDetailTypes)) {
+            content.addView(summaryCard())
         }
     }
 
