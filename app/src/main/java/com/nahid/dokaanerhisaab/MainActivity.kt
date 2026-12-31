@@ -8,7 +8,13 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.graphics.Outline
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.view.ViewOutlineProvider
+import android.widget.ImageView
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
@@ -69,6 +75,10 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var content: LinearLayout
     private lateinit var rootFrame: FrameLayout
+    private lateinit var scrollView: ScrollView
+    private lateinit var glassContainer: FrameLayout
+    private lateinit var glassBackdrop: ImageView
+    private var backdropPending = false
 
     private val prefs by lazy { getSharedPreferences("dokaaner_hisaab", MODE_PRIVATE) }
 
@@ -197,10 +207,15 @@ class MainActivity : ComponentActivity() {
     private fun cashTotal() = cashInTotal() - totalOf("cash_out") + totalOf("print") +
         totalOf("recharge") + totalOf("send")
 
-    /** Money staying in Nahid's own mobile, across all dates. */
+    /**
+     * Money staying in Nahid's own mobile: a running balance. It does not
+     * reset at day end (the money stays in his personal bKash/Nagad, it is
+     * not left at the shop or handed to the owner), so a later date still
+     * shows the balance carried from previous days, up to that date.
+     */
     private fun heldLines(): List<Pair<String, Int>> {
         val lines = mutableListOf<Pair<String, Int>>()
-        for (e in entries.sortedBy { it.date }) {
+        for (e in entries.filter { it.date <= currentDate }.sortedBy { it.date }) {
             if (!e.personal) continue
             when (e.type) {
                 "cash_in" -> lines.add("${e.name.ifEmpty { "কাস্টমার" }} — নাহিদের ${e.medium}ে আছে (B2B)" to e.amount)
@@ -256,37 +271,86 @@ class MainActivity : ComponentActivity() {
 
     private fun buildUi() {
         rootFrame = FrameLayout(this).apply { setBackgroundColor(bg) }
-        val scroll = ScrollView(this).apply {
+        scrollView = ScrollView(this).apply {
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
             )
+            viewTreeObserver.addOnScrollChangedListener { scheduleBackdrop() }
         }
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(32, 48, 32, 220)
         }
-        scroll.addView(content)
-        rootFrame.addView(scroll)
+        scrollView.addView(content)
+        rootFrame.addView(scrollView)
         rootFrame.addView(glassBar())
         setContentView(rootFrame)
+        rootFrame.post { updateBackdrop() }
     }
 
-    /** iPhone-style glassy bottom bar. */
-    private fun glassBar(): LinearLayout {
+    private fun scheduleBackdrop() {
+        if (backdropPending) return
+        backdropPending = true
+        rootFrame.postOnAnimation {
+            backdropPending = false
+            updateBackdrop()
+        }
+    }
+
+    /**
+     * Real glass: snapshot the account content behind the bar, blur it
+     * (RenderEffect on API 31+) and show it under a translucent tint, so
+     * the figures behind the bar stay visible but frosted, iPhone-style.
+     */
+    private fun updateBackdrop() {
+        if (!::glassContainer.isInitialized) return
+        val w = glassContainer.width
+        val h = glassContainer.height
+        if (w <= 0 || h <= 0) return
+        try {
+            val scale = 0.5f
+            val bmp = Bitmap.createBitmap(
+                (w * scale).toInt().coerceAtLeast(1),
+                (h * scale).toInt().coerceAtLeast(1),
+                Bitmap.Config.ARGB_8888
+            )
+            val canvas = Canvas(bmp)
+            canvas.drawColor(bg)
+            canvas.scale(scale, scale)
+            canvas.translate(
+                -glassContainer.left.toFloat(),
+                (scrollView.scrollY - glassContainer.top).toFloat()
+            )
+            content.draw(canvas)
+            glassBackdrop.setImageBitmap(bmp)
+            if (Build.VERSION.SDK_INT >= 31) {
+                glassBackdrop.setRenderEffect(
+                    RenderEffect.createBlurEffect(28f, 28f, Shader.TileMode.CLAMP)
+                )
+            }
+        } catch (_: Exception) {
+            // Translucent tint alone still reads as glass.
+        }
+    }
+
+    /** iPhone-style glassy bottom bar: blurred backdrop + translucent tint. */
+    private fun glassBar(): FrameLayout {
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(24, 18, 24, 18)
-            background = GradientDrawable().apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                if (dark) intArrayOf(Color.argb(105, 70, 82, 100), Color.argb(80, 30, 38, 50))
+                else intArrayOf(Color.argb(95, 255, 255, 255), Color.argb(65, 235, 240, 248))
+            ).apply {
                 cornerRadius = 64f
-                setColor(if (dark) Color.argb(150, 40, 48, 60) else Color.argb(160, 255, 255, 255))
-                setStroke(2, if (dark) Color.argb(90, 255, 255, 255) else Color.argb(70, 0, 0, 0))
+                setStroke(2, if (dark) Color.argb(110, 255, 255, 255) else Color.argb(120, 255, 255, 255))
             }
-            elevation = 24f
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM
-            ).apply { setMargins(36, 0, 36, 40) }
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
         }
         fun item(text: String, action: () -> Unit): TextView =
             label(text, 15f, textMain, true).apply {
@@ -303,12 +367,35 @@ class MainActivity : ComponentActivity() {
             prefs.edit().putBoolean("dark", dark).apply()
             buildUi(); render()
         })
-        return bar
+        glassBackdrop = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.FIT_XY
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+        glassContainer = FrameLayout(this).apply {
+            elevation = 24f
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, 64f)
+                }
+            }
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM
+            ).apply { setMargins(36, 0, 36, 40) }
+            addView(glassBackdrop)
+            addView(bar)
+        }
+        return glassContainer
     }
 
     private fun render() {
         rootFrame.setBackgroundColor(bg)
         content.removeAllViews()
+        rootFrame.post { updateBackdrop() }
 
         // Title + date nav
         content.addView(label("দোকানের হিসাব", 24f, textMain, true))
