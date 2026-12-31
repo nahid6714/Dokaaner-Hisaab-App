@@ -892,47 +892,165 @@ class MainActivity : ComponentActivity() {
 
     // ---------- share image ----------
 
+    /** Share image exactly like the Space share: light, only cards,
+     *  title left + date right, amounts right, cash in/out side by side,
+     *  print+recharge+send three columns, held card only when non-empty. */
     private fun shareImage() {
-        val lines = mutableListOf<Pair<String, Boolean>>()
-        fun add(text: String, bold: Boolean = false) = lines.add(text to bold)
-        add("দোকানের হিসাব — ${prettyDate(currentDate)}", true)
-        add("")
-        add("ক্যাশ ইন: ${taka(cashInTotal())}", true)
-        for ((name, group) in dayEntries("cash_in").groupBy { it.name.ifEmpty { "নাম ছাড়া" } }) {
-            add("  $name")
-            group.forEachIndexed { i, e ->
-                add("    ${bn(i + 1)}. ${e.medium}${if (e.personal) " Personal B2B" else ""}  ${taka(e.amount)}")
-            }
-        }
-        add("ক্যাশ আউট: ${taka(totalOf("cash_out"))}", true)
-        dayEntries("cash_out").forEachIndexed { i, e ->
-            add("  ${bn(i + 1)}. ${e.medium}${if (e.personal) " Personal" else ""} ··${bn(e.lastDigit)}  ${taka(e.amount)}")
-        }
-        add("প্রিন্ট: ${taka(totalOf("print"))}   রিচার্জ: ${taka(totalOf("recharge"))}   Send Money: ${taka(totalOf("send"))}", true)
-        val held = heldLines()
-        if (held.isNotEmpty()) {
-            add("মোবাইলে আছে: ${taka(held.sumOf { it.second })}", true)
-            for ((text, amount) in held) add("  $text  ${taka(amount)}")
-        }
-        add("")
-        add("ক্যাশ মোট: ${taka(cashTotal())}", true)
-
         val width = 1080
-        val lineHeight = 58
-        val height = 120 + lines.size * lineHeight
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        canvas.drawColor(Color.WHITE)
-        var y = 90f
-        for ((text, bold) in lines) {
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(20, 26, 34)
-                textSize = if (bold) 40f else 36f
+        val margin = 40f
+        val gap = 20f
+        val ink = Color.rgb(20, 26, 34)
+        val muted = Color.rgb(100, 112, 126)
+        val cardBg = Color.WHITE
+        val pageBg = Color.rgb(244, 246, 248)
+
+        fun paint(size: Float, color: Int, bold: Boolean = false) =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = size
+                this.color = color
                 typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             }
-            canvas.drawText(text, 56f, y, paint)
-            y += lineHeight
+
+        // Measure sections first so the image height fits the cards.
+        val cashIn = dayEntries("cash_in")
+        val cashOut = dayEntries("cash_out")
+        val groups = cashIn.groupBy { it.name.ifEmpty { "নাম ছাড়া" } }
+        val inRows = groups.values.sumOf { 1 + it.size }
+        val pairH = 110f + maxOf(inRows, cashOut.size) * 56f + 70f
+        val trioTypes = listOf("print", "recharge", "send")
+        val trioRows = trioTypes.maxOf { dayEntries(it).size }
+        val trioH = 100f + trioRows * 52f + 66f
+        val held = heldLines()
+        val heldH = if (held.isEmpty()) 0f else 100f + held.size * 54f + 30f
+        val summaryH = 110f + 5 * 56f + 84f
+        val height = (150f + pairH + gap + trioH + gap +
+            (if (heldH > 0) heldH + gap else 0f) + summaryH + margin).toInt()
+
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(pageBg)
+
+        fun card(x: Float, y: Float, w: Float, h: Float) {
+            canvas.drawRoundRect(x, y, x + w, y + h, 36f, 36f, paint(1f, cardBg).apply {
+                style = Paint.Style.FILL
+            })
         }
+        fun text(t: String, x: Float, y: Float, size: Float, color: Int, bold: Boolean = false) {
+            canvas.drawText(t, x, y, paint(size, color, bold))
+        }
+        fun right(t: String, xRight: Float, y: Float, size: Float, color: Int, bold: Boolean = false) {
+            val pt = paint(size, color, bold)
+            canvas.drawText(t, xRight - pt.measureText(t), y, pt)
+        }
+
+        // Title left, date right, same row
+        text("দোকানের হিসাব", margin, 92f, 44f, ink, true)
+        right(prettyDate(currentDate), width - margin, 92f, 34f, muted, true)
+
+        var y = 150f
+        val halfW = (width - margin * 2 - gap) / 2f
+
+        // Cash in | Cash out side by side
+        card(margin, y, halfW, pairH)
+        card(margin + halfW + gap, y, halfW, pairH)
+        text("ক্যাশ ইন", margin + 28, y + 62, 34f, ink, true)
+        right(taka(cashInTotal()), margin + halfW - 28, y + 62, 34f, green, true)
+        var ly = y + 128f
+        for ((name, group) in groups) {
+            text(name, margin + 28, ly, 30f, ink, true)
+            right(taka(group.filter { !it.personal }.sumOf { it.amount }),
+                margin + halfW - 28, ly, 30f, green, true)
+            ly += 56f
+            group.forEachIndexed { i, e ->
+                val left = "${bn(i + 1)}  ● ${e.medium}" +
+                    if (e.personal) " Personal B2B" else ""
+                text(left, margin + 28, ly, 28f, if (e.personal) purple else ink)
+                right(taka(e.amount), margin + halfW - 28, ly, 30f,
+                    if (e.personal) red else green, true)
+                ly += 56f
+            }
+        }
+        text("মোট", margin + 28, y + pairH - 28, 30f, muted, true)
+        right(taka(cashInTotal()), margin + halfW - 28, y + pairH - 28, 32f, green, true)
+
+        val outX = margin + halfW + gap
+        text("ক্যাশ আউট", outX + 28, y + 62, 34f, ink, true)
+        right(taka(totalOf("cash_out")), outX + halfW - 28, y + 62, 34f, red, true)
+        ly = y + 128f
+        cashOut.forEachIndexed { i, e ->
+            val left = "${bn(i + 1)}  ● " +
+                if (e.personal) "Personal" else e.medium
+            text(left, outX + 28, ly, 28f, if (e.personal) purple else ink)
+            if (e.lastDigit.isNotEmpty()) {
+                text("··${bn(e.lastDigit)}", outX + halfW - 190, ly, 28f, muted)
+            }
+            right(taka(e.amount), outX + halfW - 28, ly, 30f, red, true)
+            ly += 56f
+        }
+        text("মোট", outX + 28, y + pairH - 28, 30f, muted, true)
+        right(taka(totalOf("cash_out")), outX + halfW - 28, y + pairH - 28, 32f, red, true)
+        y += pairH + gap
+
+        // Print | Recharge | Send Money three columns (print narrower)
+        val printW = (width - margin * 2 - gap * 2) * 0.24f
+        val otherW = (width - margin * 2 - gap * 2 - printW) / 2f
+        val trio = listOf(
+            Triple("প্রিন্ট", "print", Color.rgb(59, 130, 246)),
+            Triple("মোবাইল রিচার্জ", "recharge", Color.rgb(13, 148, 136)),
+            Triple("Send Money", "send", Color.rgb(234, 88, 12))
+        )
+        var tx = margin
+        for ((title, type, color) in trio) {
+            val w = if (type == "print") printW else otherW
+            card(tx, y, w, trioH)
+            text(title, tx + 24, y + 58, 30f, ink, true)
+            var ry = y + 118f
+            dayEntries(type).forEachIndexed { i, e ->
+                val left = if (e.medium.isEmpty()) bn(i + 1)
+                    else "${bn(i + 1)} ●" + if (e.personal) " Personal" else ""
+                text(left, tx + 24, ry, 26f, if (e.personal) purple else ink)
+                right(taka(e.amount), tx + w - 24, ry, 28f, color, true)
+                ry += 52f
+            }
+            text("মোট", tx + 24, y + trioH - 26, 28f, muted, true)
+            right(taka(totalOf(type)), tx + w - 24, y + trioH - 26, 30f, color, true)
+            tx += w + gap
+        }
+        y += trioH + gap
+
+        // Held card only when non-empty
+        if (held.isNotEmpty()) {
+            card(margin, y, width - margin * 2, heldH)
+            text("মোবাইলে আছে", margin + 28, y + 62, 34f, ink, true)
+            right(taka(held.sumOf { it.second }), width - margin - 28, y + 62, 34f, purple, true)
+            var hy = y + 124f
+            for ((t, amount) in held) {
+                text(t, margin + 28, hy, 28f, ink)
+                right(taka(amount), width - margin - 28, hy, 30f, purple, true)
+                hy += 54f
+            }
+            y += heldH + gap
+        }
+
+        // Summary
+        card(margin, y, width - margin * 2, summaryH)
+        text("সব মিলিয়ে হিসাব", margin + 28, y + 62, 34f, ink, true)
+        var sy = y + 128f
+        val rows = listOf(
+            Triple("＋  ক্যাশ ইন", cashInTotal(), green),
+            Triple("−  ক্যাশ আউট", totalOf("cash_out"), red),
+            Triple("＋  প্রিন্ট", totalOf("print"), Color.rgb(59, 130, 246)),
+            Triple("＋  মোবাইল রিচার্জ", totalOf("recharge"), Color.rgb(13, 148, 136)),
+            Triple("＋  Send Money", totalOf("send"), Color.rgb(234, 88, 12))
+        )
+        for ((name, amount, color) in rows) {
+            text(name, margin + 28, sy, 30f, ink)
+            right(taka(amount), width - margin - 28, sy, 32f, color, true)
+            sy += 56f
+        }
+        text("ক্যাশ মোট", margin + 28, y + summaryH - 32, 32f, ink, true)
+        right(taka(cashTotal()), width - margin - 28, y + summaryH - 32, 38f, green, true)
+
         val file = File(cacheDir, "dokaaner-hisaab.png")
         FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
