@@ -95,15 +95,15 @@ class MainActivity : ComponentActivity() {
     private val prefs by lazy { getSharedPreferences("dokaaner_hisaab", MODE_PRIVATE) }
 
     // Palette
-    private val bg get() = if (dark) Color.rgb(13, 17, 23) else Color.rgb(244, 246, 248)
-    private val card get() = if (dark) Color.rgb(27, 34, 45) else Color.WHITE
-    private val textMain get() = if (dark) Color.WHITE else Color.rgb(20, 26, 34)
-    private val textMuted get() = if (dark) Color.rgb(154, 166, 180) else Color.rgb(100, 112, 126)
-    private val green = Color.rgb(46, 204, 143)
-    private val red = Color.rgb(255, 107, 107)
-    private val purple = Color.rgb(192, 132, 252)
-    private val accent = Color.rgb(37, 99, 235)
-    private val chipBg get() = if (dark) Color.rgb(42, 52, 66) else Color.rgb(238, 240, 243)
+    private val bg get() = if (dark) Color.BLACK else Color.rgb(242, 242, 247)
+    private val card get() = if (dark) Color.rgb(28, 28, 30) else Color.WHITE
+    private val textMain get() = if (dark) Color.WHITE else Color.BLACK
+    private val textMuted get() = if (dark) Color.rgb(152, 152, 159) else Color.rgb(142, 142, 147)
+    private val green get() = if (dark) Color.rgb(48, 209, 88) else Color.rgb(52, 199, 89)
+    private val red get() = if (dark) Color.rgb(255, 69, 58) else Color.rgb(255, 59, 48)
+    private val purple get() = if (dark) Color.rgb(191, 90, 242) else Color.rgb(175, 82, 222)
+    private val accent get() = if (dark) Color.rgb(10, 132, 255) else Color.rgb(0, 122, 255)
+    private val chipBg get() = if (dark) Color.rgb(44, 44, 46) else Color.rgb(233, 233, 235)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -505,7 +505,7 @@ class MainActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(37, 99, 235), Color.rgb(14, 124, 91))
+                intArrayOf(Color.rgb(0, 122, 255), Color.rgb(48, 176, 199))
             ).apply { cornerRadius = 44f }
             setPadding(40, 34, 40, 34)
             layoutParams = LinearLayout.LayoutParams(
@@ -526,9 +526,9 @@ class MainActivity : ComponentActivity() {
         val tileData = listOf(
             Triple("cash_in", "ক্যাশ ইন", green),
             Triple("cash_out", "ক্যাশ আউট", red),
-            Triple("print", "প্রিন্ট", Color.rgb(59, 130, 246)),
-            Triple("recharge", "মোবাইল রিচার্জ", Color.rgb(13, 148, 136)),
-            Triple("send", "Send Money", Color.rgb(234, 88, 12)),
+            Triple("print", "প্রিন্ট", Color.rgb(0, 122, 255)),
+            Triple("recharge", "মোবাইল রিচার্জ", Color.rgb(0, 199, 190)),
+            Triple("send", "Send Money", Color.rgb(255, 149, 0)),
             Triple("held", "মোবাইলে আছে", purple)
         )
         for (chunk in tileData.chunked(3)) {
@@ -575,9 +575,9 @@ class MainActivity : ComponentActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { setMargins(0, 0, 0, 24) }
         }
-        trio.addView(miniCard("প্রিন্ট", "print", Color.rgb(96, 165, 250), 0.8f))
-        trio.addView(miniCard("মোবাইল রিচার্জ", "recharge", Color.rgb(45, 212, 191), 1.1f))
-        trio.addView(miniCard("Send Money", "send", Color.rgb(251, 146, 60), 1.1f))
+        trio.addView(miniCard("প্রিন্ট", "print", Color.rgb(0, 122, 255), 0.8f))
+        trio.addView(miniCard("মোবাইল রিচার্জ", "recharge", Color.rgb(0, 199, 190), 1.1f))
+        trio.addView(miniCard("Send Money", "send", Color.rgb(255, 149, 0), 1.1f))
         content.addView(trio)
 
         content.addView(heldCard())
@@ -617,7 +617,7 @@ class MainActivity : ComponentActivity() {
             val box = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 background = rounded(Color.TRANSPARENT, 28f,
-                    if (dark) Color.rgb(52, 64, 80) else Color.rgb(210, 218, 226))
+                    if (dark) Color.rgb(56, 56, 58) else Color.rgb(198, 198, 200))
                 setPadding(24, 16, 24, 16)
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -700,9 +700,9 @@ class MainActivity : ComponentActivity() {
         }
         line("＋", "ক্যাশ ইন", cashInTotal(), green)
         line("−", "ক্যাশ আউট", totalOf("cash_out"), red)
-        line("＋", "প্রিন্ট", totalOf("print"), Color.rgb(96, 165, 250))
-        line("＋", "মোবাইল রিচার্জ", totalOf("recharge"), Color.rgb(45, 212, 191))
-        line("＋", "Send Money", totalOf("send"), Color.rgb(251, 146, 60))
+        line("＋", "প্রিন্ট", totalOf("print"), Color.rgb(0, 122, 255))
+        line("＋", "মোবাইল রিচার্জ", totalOf("recharge"), Color.rgb(0, 199, 190))
+        line("＋", "Send Money", totalOf("send"), Color.rgb(255, 149, 0))
         card.addView(row(label("ক্যাশ মোট", 17f, textMain, true),
             label(taka(cashTotal()), 20f, green, true)).apply { setPadding(0, 16, 0, 0) })
         return card
@@ -739,8 +739,8 @@ class MainActivity : ComponentActivity() {
             "recharge" to "মোবাইল রিচার্জ", "send" to "Send Money"
         )
         val typeColors = mapOf(
-            "cash_in" to green, "cash_out" to red, "print" to Color.rgb(59, 130, 246),
-            "recharge" to Color.rgb(13, 148, 136), "send" to Color.rgb(234, 88, 12)
+            "cash_in" to green, "cash_out" to red, "print" to Color.rgb(0, 122, 255),
+            "recharge" to Color.rgb(0, 199, 190), "send" to Color.rgb(255, 149, 0)
         )
         val selColor = typeColors[type] ?: accent
         var selectedMedium = existing?.medium?.ifEmpty { "বিকাশ" } ?: "বিকাশ"
@@ -916,7 +916,7 @@ class MainActivity : ComponentActivity() {
         val lines = dayEntries(type)
         if (lines.isNotEmpty()) {
             form.addView(View(this).apply {
-                setBackgroundColor(if (dark) Color.rgb(52, 64, 80) else Color.rgb(228, 232, 238))
+                setBackgroundColor(if (dark) Color.rgb(56, 56, 58) else Color.rgb(198, 198, 200))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, 2
                 ).apply { setMargins(0, 26, 0, 6) }
@@ -1146,9 +1146,9 @@ class MainActivity : ComponentActivity() {
         val printW = (width - margin * 2 - gap * 2) * 0.24f
         val otherW = (width - margin * 2 - gap * 2 - printW) / 2f
         val trio = listOf(
-            Triple("প্রিন্ট", "print", Color.rgb(59, 130, 246)),
-            Triple("মোবাইল রিচার্জ", "recharge", Color.rgb(13, 148, 136)),
-            Triple("Send Money", "send", Color.rgb(234, 88, 12))
+            Triple("প্রিন্ট", "print", Color.rgb(0, 122, 255)),
+            Triple("মোবাইল রিচার্জ", "recharge", Color.rgb(0, 199, 190)),
+            Triple("Send Money", "send", Color.rgb(255, 149, 0))
         )
         var tx = margin
         for ((title, type, color) in trio) {
@@ -1190,9 +1190,9 @@ class MainActivity : ComponentActivity() {
         val rows = listOf(
             Triple("＋  ক্যাশ ইন", cashInTotal(), green),
             Triple("−  ক্যাশ আউট", totalOf("cash_out"), red),
-            Triple("＋  প্রিন্ট", totalOf("print"), Color.rgb(59, 130, 246)),
-            Triple("＋  মোবাইল রিচার্জ", totalOf("recharge"), Color.rgb(13, 148, 136)),
-            Triple("＋  Send Money", totalOf("send"), Color.rgb(234, 88, 12))
+            Triple("＋  প্রিন্ট", totalOf("print"), Color.rgb(0, 122, 255)),
+            Triple("＋  মোবাইল রিচার্জ", totalOf("recharge"), Color.rgb(0, 199, 190)),
+            Triple("＋  Send Money", totalOf("send"), Color.rgb(255, 149, 0))
         )
         for ((name, amount, color) in rows) {
             text(name, margin + 28, sy, 30f, ink)
