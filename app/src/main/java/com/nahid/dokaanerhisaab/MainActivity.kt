@@ -80,6 +80,7 @@ class MainActivity : ComponentActivity() {
     private val entries = mutableListOf<Entry>()
     private var dark = true
     private var currentDate: String = todayStr()
+    private var expandedType: String? = null
 
     private lateinit var content: LinearLayout
     private lateinit var rootFrame: FrameLayout
@@ -522,7 +523,8 @@ class MainActivity : ComponentActivity() {
         hero.addView(heroSub)
         content.addView(hero)
 
-        // Summary tiles (Space app view): name, amount, line count; tap = add/edit
+        // Shortcut tiles: tap tile = open/close that type's detail below;
+        // small + at top corner = add/edit. Detail normally hidden.
         val tileData = listOf(
             Triple("cash_in", "ক্যাশ ইন", green),
             Triple("cash_out", "ক্যাশ আউট", red),
@@ -547,41 +549,52 @@ class MainActivity : ComponentActivity() {
                 val count = if (type == "held") heldLines().size else dayEntries(type).size
                 val tile = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    background = rounded(card, 40f)
+                    background = rounded(card, 40f,
+                        if (expandedType == type) color else Color.TRANSPARENT)
                     setPadding(26, 24, 26, 24)
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                         .apply { setMargins(5, 0, 5, 0) }
                     setOnClickListener {
-                        if (type == "held") editEntry(null, "cash_in") else editEntry(null, type)
+                        expandedType = if (expandedType == type) null else type
+                        render()
                     }
                 }
-                tile.addView(label(name, 14f, textMain, true).apply { maxLines = 1 })
+                val tileHead = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+                tileHead.addView(label(name, 14f, textMain, true).apply {
+                    maxLines = 1
+                    layoutParams = LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                })
+                tileHead.addView(label("＋", 13f, Color.WHITE, true).apply {
+                    gravity = Gravity.CENTER
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(color)
+                    }
+                    layoutParams = LinearLayout.LayoutParams(56, 56)
+                    setOnClickListener {
+                        if (type == "held") editEntry(null, "cash_in") else editEntry(null, type)
+                    }
+                })
+                tile.addView(tileHead)
                 tile.addView(label(taka(amount), 17f, color, true).apply { setPadding(0, 8, 0, 4) })
                 tile.addView(label("${bn(count)}টা লাইন", 12f, textMuted))
                 tiles.addView(tile)
             }
             content.addView(tiles)
         }
-        content.addView(label("বিস্তারিত হিসাব", 18f, textMain, true).apply {
-            setPadding(4, 10, 0, 18)
-        })
-
-        content.addView(cashInCard())
-        content.addView(simpleCard("ক্যাশ আউট", "cash_out", red))
-        // Print / recharge / send side by side
-        val trio = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { setMargins(0, 0, 0, 24) }
+        // Detail of the tapped shortcut only; normally nothing below tiles.
+        when (expandedType) {
+            "cash_in" -> content.addView(cashInCard())
+            "cash_out" -> content.addView(simpleCard("ক্যাশ আউট", "cash_out", red))
+            "print" -> content.addView(simpleCard("প্রিন্ট", "print", Color.rgb(0, 122, 255)))
+            "recharge" -> content.addView(simpleCard("মোবাইল রিচার্জ", "recharge", Color.rgb(0, 199, 190)))
+            "send" -> content.addView(simpleCard("Send Money", "send", Color.rgb(255, 149, 0)))
+            "held" -> content.addView(heldCard())
         }
-        trio.addView(miniCard("প্রিন্ট", "print", Color.rgb(0, 122, 255), 0.8f))
-        trio.addView(miniCard("মোবাইল রিচার্জ", "recharge", Color.rgb(0, 199, 190), 1.1f))
-        trio.addView(miniCard("Send Money", "send", Color.rgb(255, 149, 0), 1.1f))
-        content.addView(trio)
-
-        content.addView(heldCard())
-        content.addView(summaryCard())
     }
 
     private fun entryLine(e: Entry, index: Int, amountColor: Int): View {
@@ -590,7 +603,7 @@ class MainActivity : ComponentActivity() {
         if (e.medium.isNotEmpty()) main.append("  ● ${e.medium}")
         if (e.personal) main.append("  Personal")
         if (e.type == "cash_in" && e.personal) main.append(" B2B")
-        if (e.lastDigit.isNotEmpty()) main.append("  ··${bn(e.lastDigit)}")
+        if (e.lastDigit.isNotEmpty()) main.append(" (${bn(e.lastDigit)})")
         left.addView(label(main.toString(), 15f,
             if (e.personal) purple else textMain))
         if (e.comment.isNotEmpty()) {
@@ -975,7 +988,7 @@ class MainActivity : ComponentActivity() {
                 if (e.medium.isNotEmpty()) left.append("   ● ")
                 if (e.personal) left.append("Personal")
                 else if (e.medium.isNotEmpty()) left.append(e.medium)
-                if (e.lastDigit.isNotEmpty()) left.append("  ··${bn(e.lastDigit)}")
+                if (e.lastDigit.isNotEmpty()) left.append(" (${bn(e.lastDigit)})")
                 form.addView(row(
                     label(left.toString(), 15f, if (e.personal) purple else textMain),
                     label("${taka(e.amount)}  ✎", 16f, selColor, true)
