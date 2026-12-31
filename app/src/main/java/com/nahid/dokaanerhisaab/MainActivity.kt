@@ -995,15 +995,17 @@ class MainActivity : ComponentActivity() {
         dialog.window?.setBackgroundDrawable(
             android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
         )
-        // Real blur behind the edit card (whole screen frosted, card stays
-        // sharp); older Android falls back to a light dim only.
-        dialog.window?.let { w ->
-            w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            w.attributes = w.attributes.apply { dimAmount = 0.35f }
-            if (Build.VERSION.SDK_INT >= 31) {
-                w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                w.setBackgroundBlurRadius(70)
+        // Dim behind the edit card. Window blur (FLAG_BLUR_BEHIND /
+        // setBackgroundBlurRadius) crashed the app on POCO X5 (MIUI) when
+        // opening edit in v1.5.0, so it is removed; dim only, guarded.
+        try {
+            dialog.window?.let { w ->
+                w.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                w.attributes = w.attributes.apply { dimAmount = 0.55f }
             }
+        } catch (e: Exception) {
+            // Never let window decoration crash the edit dialog.
         }
         dialog.window?.setSoftInputMode(
             WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
