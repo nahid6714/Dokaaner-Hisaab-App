@@ -15,9 +15,12 @@ android {
     defaultConfig {
         applicationId = "com.nahid.dokaanerhisaab"
         minSdk = 28
+        // Sync write key injected from CI secret; empty in local builds.
+        buildConfigField("String", "SYNC_KEY", "\"${System.getenv("SYNC_KEY") ?: ""}\"")
+        buildConfigField("String", "SYNC_URL", "\"https://dokan.techmission.store/api.php\"")
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
     }
 
     if (hasReleaseKey) {

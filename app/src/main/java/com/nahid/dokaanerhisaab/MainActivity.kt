@@ -35,6 +35,12 @@ import androidx.activity.ComponentActivity
 import androidx.core.content.FileProvider
 import org.json.JSONArray
 import org.json.JSONObject
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import java.net.HttpURLConnection
+import java.net.URL
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -100,6 +106,8 @@ class MainActivity : ComponentActivity() {
         buildUi()
         render()
         UpdateChecker.check(this)
+        registerNetworkSync()
+        syncNow()
     }
 
     // ---------- storage ----------
@@ -140,7 +148,55 @@ class MainActivity : ComponentActivity() {
                     .put("personal", e.personal).put("comment", e.comment)
             )
         }
-        prefs.edit().putString("entries", arr.toString()).apply()
+        prefs.edit().putString("entries", arr.toString())
+            .putBoolean("sync_pending", true).apply()
+        syncNow()
+    }
+
+    // ---------- online sync ----------
+    // Entries always save locally first (offline-safe). When the network is
+    // available the whole dataset is pushed to the server, where partners
+    // see it read-only. Only this app holds the write key (BuildConfig,
+    // injected from CI secret, never committed).
+    @Volatile private var syncing = false
+    private var syncStatus: String = ""
+
+    private fun registerNetworkSync() {
+        try {
+            val cm = getSystemService(ConnectivityManager::class.java)
+            val req = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build()
+            cm.registerNetworkCallback(req, object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) { syncNow() }
+            })
+        } catch (_: Exception) { }
+    }
+
+    private fun syncNow() {
+        if (syncing || BuildConfig.SYNC_KEY.isEmpty()) return
+        syncing = true
+        val payload = JSONObject().put("entries", JSONArray(
+            prefs.getString("entries", "[]") ?: "[]")).toString()
+        Thread {
+            var ok = false
+            try {
+                val conn = URL(BuildConfig.SYNC_URL).openConnection() as HttpURLConnection
+                conn.requestMethod = "POST"
+                conn.connectTimeout = 10000
+                conn.readTimeout = 15000
+                conn.doOutput = true
+                conn.setRequestProperty("Content-Type", "application/json")
+                conn.setRequestProperty("X-Sync-Key", BuildConfig.SYNC_KEY)
+                conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                ok = conn.responseCode in 200..299
+                conn.disconnect()
+            } catch (_: Exception) { }
+            syncing = false
+            if (ok) prefs.edit().putBoolean("sync_pending", false).apply()
+            syncStatus = if (ok) "✓ অনলাইনে আপডেট হয়েছে"
+                else "অফলাইন — নেট এলেই আপডেট হবে"
+            runOnUiThread { if (::content.isInitialized) render() }
+        }.start()
     }
 
     /** 30 Dec 2026 real accounts, so Nahid can verify. Deletable like any entry. */
@@ -400,6 +456,12 @@ class MainActivity : ComponentActivity() {
 
         // Title + date pill bar (Space app view style)
         content.addView(label("দোকানের হিসাব", 24f, textMain, true))
+        val statusText = when {
+            syncStatus.isNotEmpty() -> syncStatus
+            prefs.getBoolean("sync_pending", false) -> "অফলাইন — নেট এলেই আপডেট হবে"
+            else -> "✓ অনলাইনে আপডেট হয়েছে"
+        }
+        content.addView(label(statusText, 13f, textMuted).apply { setPadding(2, 6, 0, 0) })
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
