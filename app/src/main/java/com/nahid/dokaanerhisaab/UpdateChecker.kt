@@ -41,7 +41,7 @@ object UpdateChecker {
                     val notes = json.optString("notes", "")
                     if (apkUrl.isNotEmpty()) {
                         activity.runOnUiThread {
-                            if (!activity.isFinishing) {
+                            if (!activity.isFinishing && !activity.isDestroyed) {
                                 showDialog(activity, name, notes, apkUrl)
                             }
                         }
@@ -54,12 +54,15 @@ object UpdateChecker {
     }
 
     private fun showDialog(activity: Activity, name: String, notes: String, apkUrl: String) {
+        if (activity.isFinishing || activity.isDestroyed) return
+        try {
         AlertDialog.Builder(activity)
             .setTitle("নতুন আপডেট এসেছে ($name)")
             .setMessage(notes.ifEmpty { "নতুন সংস্করণ ডাউনলোড করে ইনস্টল করবে?" })
             .setPositiveButton("আপডেট করো") { _, _ -> download(activity, apkUrl) }
             .setNegativeButton("পরে", null)
             .show()
+        } catch (_: Exception) { }
     }
 
     private fun download(activity: Activity, apkUrl: String) {
@@ -73,7 +76,7 @@ object UpdateChecker {
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationUri(Uri.fromFile(target))
         val dm = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        val downloadId = dm.enqueue(request)
+        val downloadId = try { dm.enqueue(request) } catch (_: Exception) { return }
         showProgress(activity, dm, downloadId)
 
         val receiver = object : BroadcastReceiver() {
@@ -109,11 +112,14 @@ object UpdateChecker {
             addView(label)
             addView(bar)
         }
-        val dialog = AlertDialog.Builder(activity)
-            .setTitle("আপডেট ডাউনলোড")
-            .setView(box)
-            .setCancelable(false)
-            .show()
+        val dialog = try {
+            if (activity.isFinishing || activity.isDestroyed) return
+            AlertDialog.Builder(activity)
+                .setTitle("আপডেট ডাউনলোড")
+                .setView(box)
+                .setCancelable(false)
+                .show()
+        } catch (_: Exception) { return }
         thread(isDaemon = true) {
             var done = false
             while (!done) {
@@ -125,7 +131,7 @@ object UpdateChecker {
                         val got = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
                         val pct = if (total > 0) (got * 100 / total).toInt() else -1
                         activity.runOnUiThread {
-                            if (pct >= 0) {
+                            if (pct >= 0 && !activity.isDestroyed) {
                                 bar.isIndeterminate = false
                                 bar.progress = pct
                                 label.text = "আপডেট ডাউনলোড হচ্ছে… $pct%"
@@ -137,12 +143,17 @@ object UpdateChecker {
                 } catch (_: Exception) { done = true }
                 if (!done) Thread.sleep(300)
             }
-            activity.runOnUiThread { if (!activity.isFinishing) dialog.dismiss() }
+            activity.runOnUiThread {
+                if (!activity.isFinishing && !activity.isDestroyed) {
+                    try { dialog.dismiss() } catch (_: Exception) { }
+                }
+            }
         }
     }
 
     private fun install(activity: Activity, apk: File) {
-        if (!apk.exists()) return
+        if (!apk.exists() || activity.isFinishing || activity.isDestroyed) return
+        try {
         val uri = FileProvider.getUriForFile(
             activity, "${activity.packageName}.fileprovider", apk
         )
@@ -152,5 +163,6 @@ object UpdateChecker {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         activity.startActivity(intent)
+        } catch (_: Exception) { }
     }
 }

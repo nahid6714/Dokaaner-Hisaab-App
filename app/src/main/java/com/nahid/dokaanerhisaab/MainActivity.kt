@@ -9,8 +9,6 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.Outline
-import android.graphics.RenderEffect
-import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.view.ViewOutlineProvider
@@ -96,7 +94,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var scrollView: ScrollView
     private lateinit var glassContainer: FrameLayout
     private lateinit var glassBackdrop: ImageView
-    private var backdropPending = false
     // Open edit dialog + its content holder: tab switches swap the form
     // inside the same dialog, so no reopen animation plays again.
     private var editDialog: AlertDialog? = null
@@ -114,6 +111,22 @@ class MainActivity : ComponentActivity() {
     private val purple get() = if (dark) Color.rgb(191, 90, 242) else Color.rgb(175, 82, 222)
     private val accent get() = if (dark) Color.rgb(10, 132, 255) else Color.rgb(0, 122, 255)
     private val chipBg get() = if (dark) Color.rgb(44, 44, 46) else Color.rgb(233, 233, 235)
+
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+
+    override fun onDestroy() {
+        try {
+            val cb = networkCallback
+            if (cb != null) {
+                getSystemService(ConnectivityManager::class.java)
+                    .unregisterNetworkCallback(cb)
+            }
+        } catch (_: Exception) { }
+        networkCallback = null
+        try { editDialog?.dismiss() } catch (_: Exception) { }
+        editDialog = null; editHolder = null
+        super.onDestroy()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -133,6 +146,7 @@ class MainActivity : ComponentActivity() {
     // ---------- storage ----------
 
     private fun load() {
+        entries.clear()
         val raw = prefs.getString("entries", null)
         if (raw == null) {
             seed()
@@ -186,17 +200,26 @@ class MainActivity : ComponentActivity() {
             val cm = getSystemService(ConnectivityManager::class.java)
             val req = NetworkRequest.Builder()
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build()
-            cm.registerNetworkCallback(req, object : ConnectivityManager.NetworkCallback() {
+            val cb = object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) { syncNow() }
-            })
+            }
+            networkCallback = cb
+            cm.registerNetworkCallback(req, cb)
         } catch (_: Exception) { }
     }
 
+    @Synchronized
     private fun syncNow() {
         if (syncing || BuildConfig.SYNC_KEY.isEmpty()) return
+        if (isFinishing || isDestroyed) return
         syncing = true
-        val payload = JSONObject().put("entries", JSONArray(
-            prefs.getString("entries", "[]") ?: "[]")).toString()
+        val payload = try {
+            JSONObject().put("entries", JSONArray(
+                prefs.getString("entries", "[]") ?: "[]")).toString()
+        } catch (_: Exception) {
+            syncing = false
+            return
+        }
         Thread {
             var ok = false
             try {
@@ -215,7 +238,9 @@ class MainActivity : ComponentActivity() {
             if (ok) prefs.edit().putBoolean("sync_pending", false).apply()
             syncStatus = if (ok) "✓ অনলাইনে আপডেট হয়েছে"
                 else "অফলাইন — নেট এলেই আপডেট হবে"
-            runOnUiThread { if (::content.isInitialized) render() }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed && ::content.isInitialized) render()
+            }
         }.start()
     }
 
@@ -352,7 +377,6 @@ class MainActivity : ComponentActivity() {
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
             )
-            viewTreeObserver.addOnScrollChangedListener { scheduleBackdrop() }
         }
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -362,55 +386,22 @@ class MainActivity : ComponentActivity() {
         rootFrame.addView(scrollView)
         rootFrame.addView(glassBar())
         setContentView(rootFrame)
-        rootFrame.post { updateBackdrop() }
-    }
-
-    private fun scheduleBackdrop() {
-        if (backdropPending) return
-        backdropPending = true
-        rootFrame.postOnAnimation {
-            backdropPending = false
-            updateBackdrop()
-        }
     }
 
     /**
-     * Real glass: snapshot the account content behind the bar, blur it
-     * (RenderEffect on API 31+) and show it under a translucent tint, so
-     * the figures behind the bar stay visible but frosted, iPhone-style.
+     * Crash fix (POCO X5 / MIUI): the old glass backdrop snapshotted the
+     * content into a new Bitmap on every scroll frame and applied a
+     * RenderEffect blur to it. Window blur already crashed this phone in
+     * v1.5.0, and the repeated bitmap + blur work is the likely cause of
+     * the intermittent crashes while scrolling. The bar now uses only
+     * its translucent gradient tint + stroke, which still reads as
+     * glass, with no bitmap, no blur and no per-scroll work.
      */
     private fun updateBackdrop() {
-        if (!::glassContainer.isInitialized) return
-        val w = glassContainer.width
-        val h = glassContainer.height
-        if (w <= 0 || h <= 0) return
-        try {
-            val scale = 0.5f
-            val bmp = Bitmap.createBitmap(
-                (w * scale).toInt().coerceAtLeast(1),
-                (h * scale).toInt().coerceAtLeast(1),
-                Bitmap.Config.ARGB_8888
-            )
-            val canvas = Canvas(bmp)
-            canvas.drawColor(bg)
-            canvas.scale(scale, scale)
-            canvas.translate(
-                -glassContainer.left.toFloat(),
-                (scrollView.scrollY - glassContainer.top).toFloat()
-            )
-            content.draw(canvas)
-            glassBackdrop.setImageBitmap(bmp)
-            if (Build.VERSION.SDK_INT >= 31) {
-                glassBackdrop.setRenderEffect(
-                    RenderEffect.createBlurEffect(28f, 28f, Shader.TileMode.CLAMP)
-                )
-            }
-        } catch (_: Exception) {
-            // Translucent tint alone still reads as glass.
-        }
+        // Intentionally empty: tint-only glass, see above.
     }
 
-    /** iPhone-style glassy bottom bar: blurred backdrop + translucent tint. */
+    /** iPhone-style glassy bottom bar: translucent tint only (no blur). */
     private fun glassBar(): FrameLayout {
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -470,9 +461,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun render() {
+        if (isDestroyed) return
+        if (!::content.isInitialized) return
         rootFrame.setBackgroundColor(bg)
         content.removeAllViews()
-        rootFrame.post { updateBackdrop() }
 
         // Title + date pill bar (Space app view style)
         content.addView(label("দোকানের হিসাব", 24f, textMain, true))
@@ -848,7 +840,9 @@ class MainActivity : ComponentActivity() {
         })
         dialog = AlertDialog.Builder(this).setView(sheet).create()
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-        dialog.show()
+        if (!isFinishing && !isDestroyed) {
+            try { dialog.show() } catch (_: Exception) { }
+        }
     }
 
     private fun editEntry(existing: Entry?, type: String, reuseOpen: Boolean = false) {
@@ -1149,7 +1143,8 @@ class MainActivity : ComponentActivity() {
             WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
                 WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         )
-        dialog.show()
+        if (isFinishing || isDestroyed) return
+        try { dialog.show() } catch (_: Exception) { return }
         // Focus the amount field and open the keyboard right away
         amountField.requestFocus()
         amountField.setSelection(amountField.text.length)
@@ -1166,6 +1161,17 @@ class MainActivity : ComponentActivity() {
      *  shortcut tiles and মোট হিসাব. Only the edit controls are left
      *  out: no + icons, no সব খোলা/সব বন্ধ toggle, no date arrows. */
     private fun shareImage() {
+        try {
+            shareImageInner()
+        } catch (_: Exception) {
+            try {
+                Toast.makeText(this, "শেয়ার করা গেল না, আবার চেষ্টা করো",
+                    Toast.LENGTH_SHORT).show()
+            } catch (_: Exception) { }
+        }
+    }
+
+    private fun shareImageInner() {
         val width = 1080
         val margin = 36f
         val gap = 20f
@@ -1304,6 +1310,7 @@ class MainActivity : ComponentActivity() {
 
         val file = File(cacheDir, "dokaaner-hisaab.png")
         FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.recycle()
         val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "image/png"

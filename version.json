@@ -1,1 +1,1 @@
-{"apkUrl": "https://github.com/nahid6714/Dokaaner-Hisaab-App/releases/download/v1.5.13/dokaaner-hisaab.apk", "notes": "শেয়ার ছবি এখন অ্যাপের পেজের মতোই — + আইকন, সব খোলা/সব বন্ধ আর তারিখের arrow ছাড়া।", "versionCode": 19, "versionName": "1.5.13"}
+{"apkUrl": "https://github.com/nahid6714/Dokaaner-Hisaab-App/releases/download/v1.5.14/dokaaner-hisaab.apk", "notes": "ক্র্যাশ ঠিক করা হয়েছে — স্ক্রলের সময় blur/backdrop-এর ভারী কাজ বন্ধ, sync ও আপডেট ডায়ালগে সুরক্ষা যোগ।", "versionCode": 20, "versionName": "1.5.14"}
