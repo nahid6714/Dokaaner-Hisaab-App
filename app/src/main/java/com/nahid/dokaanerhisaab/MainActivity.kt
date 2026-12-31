@@ -1082,9 +1082,12 @@ class MainActivity : ComponentActivity() {
         val cashIn = dayEntries("cash_in")
         val cashOut = dayEntries("cash_out")
         val groups = cashIn.groupBy { it.name.ifEmpty { "নাম ছাড়া" } }
-        val inRows = maxOf(1, groups.values.sumOf { 1 + it.size })
+        // Each name group sits in its own bordered box: rows + box padding,
+        // with a gap between groups so groups stay clearly separate.
+        val inContentH = if (groups.isEmpty()) 56f
+            else groups.values.sumOf { (1 + it.size) * 56 + 42 } - 18f
         val outRows = maxOf(1, cashOut.size)
-        val pairH = 72f + 72f + 66f + (maxOf(inRows, outRows) - 1) * 56f + 47f
+        val pairH = 210f + maxOf(inContentH, outRows * 56f) + 30f
         val trioTypes = listOf("print", "recharge", "send")
         val trioRows = maxOf(1, trioTypes.maxOf { dayEntries(it).size })
         val trioH = 76f + 70f + 72f + (trioRows - 1) * 52f + 47f
@@ -1166,9 +1169,18 @@ class MainActivity : ComponentActivity() {
             textFit("কোনো লেনদেন নেই", margin + pad, ly, halfW - pad * 2, 36f, muted)
         }
         for ((name, group) in groups) {
+            // Bordered box around each name group, gap before the next group.
+            val boxTop = ly - 42f
+            val boxH = (1 + group.size) * 56f + 24f
+            canvas.drawRoundRect(margin + pad - 14f, boxTop,
+                margin + halfW - pad + 14f, boxTop + boxH, 20f, 20f,
+                paint(1f, Color.rgb(198, 200, 214)).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 2.5f
+                })
             val groupAmt = taka(group.filter { !it.personal }.sumOf { it.amount })
             val amtW = paint(38f, greenC, true).measureText(groupAmt)
-            textFit(name, margin + pad, ly, halfW - pad * 2 - amtW - 16f, 37f, rowInk)
+            textFit(name, margin + pad, ly, halfW - pad * 2 - amtW - 16f, 37f, rowInk, true)
             right(groupAmt, margin + halfW - pad, ly, 38f, greenC, true)
             ly += 56f
             group.forEachIndexed { i, e ->
@@ -1182,6 +1194,7 @@ class MainActivity : ComponentActivity() {
                     if (e.personal) redC else greenC, true)
                 ly += 56f
             }
+            ly += 42f
         }
 
         val outX = margin + halfW + gap

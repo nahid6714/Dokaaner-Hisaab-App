@@ -1,1 +1,1 @@
-{"apkUrl": "https://github.com/nahid6714/Dokaaner-Hisaab-App/releases/download/v1.5.4/dokaaner-hisaab.apk", "notes": "শেয়ার ছবির নতুন লেআউট: ওপরে ক্যাশ মোটের ব্যাজ, কার্ডে বড় অঙ্ক, ক্যাশ আউট এক লাইনে মাধ্যম ও শেষ নম্বরসহ, শেষে সবুজ ব্যান্ডে ক্যাশ মোট।", "versionCode": 10, "versionName": "1.5.4"}
+{"apkUrl":"https://github.com/nahid6714/Dokaaner-Hisaab-App/releases/download/v1.5.5/dokaaner-hisaab.apk","notes":"ক্যাশ ইন-এ একাধিক নামের গ্রুপ থাকলে প্রতিটা গ্রুপ আলাদা বর্ডার বাক্সে — শেয়ার ছবিতে গ্রুপগুলো স্পষ্ট আলাদা দেখা যাবে।","versionCode":11,"versionName":"1.5.5"}
