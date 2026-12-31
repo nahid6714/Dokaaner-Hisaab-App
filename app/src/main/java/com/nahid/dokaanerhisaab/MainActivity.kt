@@ -637,7 +637,7 @@ class MainActivity : ComponentActivity() {
             content.addView(tiles)
         }
         // Details of every open shortcut, in tile order, below the tiles.
-        // The summary (সব মিলিয়ে হিসাব) is always shown at the end,
+        // The summary (মোট হিসাব) is always shown at the end,
         // whatever the toggle / shortcut state.
         for (type in allDetailTypes) {
             if (type !in expandedTypes) continue
@@ -762,7 +762,7 @@ class MainActivity : ComponentActivity() {
 
     private fun summaryCard(): View {
         val card = cardView()
-        card.addView(label("সব মিলিয়ে হিসাব", 18f, textMain, true))
+        card.addView(label("মোট হিসাব", 18f, textMain, true))
         fun line(sign: String, name: String, amount: Int, color: Int) {
             card.addView(row(label(name, 15f, textMain),
                 label("$sign " + taka(amount), 16f, color, true)).apply { setPadding(0, 10, 0, 10) })
@@ -1304,7 +1304,7 @@ class MainActivity : ComponentActivity() {
 
         // Summary with coloured dots, +/- left of the amount, green band.
         card(margin, y, contentW, summaryH)
-        text("সব মিলিয়ে হিসাব", margin + pad, y + 76f, 44f, ink, true)
+        text("মোট হিসাব", margin + pad, y + 76f, 44f, ink, true)
         var sy = y + 158f
         val rows = listOf(
             Triple("ক্যাশ ইন", "+ " + taka(cashInTotal()), greenC),
