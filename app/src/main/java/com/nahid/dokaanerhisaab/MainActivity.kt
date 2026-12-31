@@ -1078,6 +1078,14 @@ class MainActivity : ComponentActivity() {
                 typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             }
 
+        // Colour rule (one system, every card): main/total amounts in the
+        // dark category colour, bold; sub-entry amounts in a lighter shade
+        // of the same colour, regular weight.
+        fun light(c: Int) = Color.rgb(
+            Color.red(c) + (255 - Color.red(c)) * 45 / 100,
+            Color.green(c) + (255 - Color.green(c)) * 45 / 100,
+            Color.blue(c) + (255 - Color.blue(c)) * 45 / 100)
+
         // Measure sections first so the image height fits the cards.
         val cashIn = dayEntries("cash_in")
         val cashOut = dayEntries("cash_out")
@@ -1187,11 +1195,11 @@ class MainActivity : ComponentActivity() {
                 val left = "${bn(i + 1)} • ${e.medium}" +
                     if (e.personal) " Personal B2B" else ""
                 val amt = taka(e.amount)
-                val aw = paint(38f, greenC, true).measureText(amt)
+                val subC = light(if (e.personal) redC else greenC)
+                val aw = paint(38f, subC).measureText(amt)
                 textFit(left, margin + pad, ly, halfW - pad * 2 - aw - 16f, 37f,
                     if (e.personal) purpleC else rowInk)
-                right(amt, margin + halfW - pad, ly, 38f,
-                    if (e.personal) redC else greenC, true)
+                right(amt, margin + halfW - pad, ly, 38f, subC)
                 ly += 56f
             }
             ly += 42f
@@ -1210,10 +1218,10 @@ class MainActivity : ComponentActivity() {
                 (if (e.lastDigit.isNotEmpty()) " (${bn(e.lastDigit)})" else "") +
                 (if (e.personal) " Personal" else "")
             val amt = taka(e.amount)
-            val aw = paint(38f, redC, true).measureText(amt)
+            val aw = paint(38f, light(redC)).measureText(amt)
             textFit(left, outX + pad, ly, halfW - pad * 2 - aw - 16f, 37f,
                 if (e.personal) purpleC else rowInk)
-            right(amt, outX + halfW - pad, ly, 38f, redC, true)
+            right(amt, outX + halfW - pad, ly, 38f, light(redC))
             ly += 56f
         }
         y += pairH + gap
@@ -1241,7 +1249,7 @@ class MainActivity : ComponentActivity() {
                     e.personal -> "Personal ${bn(e.amount)}"
                     else -> "${e.medium} ${bn(e.amount)}"
                 }
-                textFit(line, tx + pad, ry, trioW - pad * 2, 36f, muted)
+                textFit(line, tx + pad, ry, trioW - pad * 2, 36f, light(color))
                 ry += 52f
             }
             tx += trioW + gap
@@ -1257,9 +1265,9 @@ class MainActivity : ComponentActivity() {
             var hy = y + 156f
             for ((t, amount) in held) {
                 val amt = taka(amount)
-                val aw = paint(38f, purpleC, true).measureText(amt)
+                val aw = paint(38f, light(purpleC)).measureText(amt)
                 textFit(t, margin + pad, hy, contentW - pad * 2 - aw - 20f, 37f, rowInk)
-                right(amt, width - margin - pad, hy, 38f, purpleC, true)
+                right(amt, width - margin - pad, hy, 38f, light(purpleC))
                 hy += 57f
             }
             y += heldH + gap
