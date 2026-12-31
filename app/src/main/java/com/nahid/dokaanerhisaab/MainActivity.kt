@@ -1163,13 +1163,13 @@ class MainActivity : ComponentActivity() {
 
     // ---------- share image ----------
 
-    /** Share image, approved v7 light layout: title left with the date
-     *  under it, cash total in a light-blue badge top-right; cash in/out
-     *  side by side with the big total under each title, then the lines;
-     *  print / recharge / Send Money in three columns with big totals;
-     *  held card only when non-empty; summary with coloured dots and the
-     *  +/- sign left of the amount; green cash-total band at the end.
-     *  Cash-out lines are one line: "১ • বিকাশ (৪১)" left, amount right. */
+    /** Share image, simple layout (Nahid): main totals only, no entry
+     *  lines. Title left with the date under it, cash total in a
+     *  light-blue badge top-right; cash in/out side by side with the big
+     *  total under each title; print / recharge / Send Money in three
+     *  columns with big totals; held total only when non-empty; summary
+     *  with coloured dots and the +/- sign left of the amount; green
+     *  cash-total band at the end. */
     private fun shareImage() {
         val width = 1080
         val margin = 46f
@@ -1198,30 +1198,12 @@ class MainActivity : ComponentActivity() {
                 typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
             }
 
-        // Colour rule (one system, every card): main/total amounts in the
-        // dark category colour, bold; sub-entry amounts in a lighter shade
-        // of the same colour, regular weight.
-        fun light(c: Int) = Color.rgb(
-            Color.red(c) + (255 - Color.red(c)) * 45 / 100,
-            Color.green(c) + (255 - Color.green(c)) * 45 / 100,
-            Color.blue(c) + (255 - Color.blue(c)) * 45 / 100)
-
         // Measure sections first so the image height fits the cards.
-        val cashIn = dayEntries("cash_in")
-        val cashOut = dayEntries("cash_out")
-        val groups = cashIn.groupBy { it.name.ifEmpty { "নাম ছাড়া" } }
-        // Each name group sits in its own bordered box: rows + box padding,
-        // with a gap between groups so groups stay clearly separate.
-        val inContentH = if (groups.isEmpty()) 56f
-            else groups.values.sumOf { (1 + it.size) * 56 + 42 } - 18f
-        val outRows = maxOf(1, cashOut.size)
-        val pairH = 210f + maxOf(inContentH, outRows * 56f) + 30f
-        val trioTypes = listOf("print", "recharge", "send")
-        val trioRows = maxOf(1, trioTypes.maxOf { dayEntries(it).size })
-        val trioH = 76f + 70f + 72f + (trioRows - 1) * 52f + 47f
+        // Totals only: fixed card heights, no entry lines.
+        val pairH = 190f
+        val trioH = 190f
         val held = heldLines()
-        val heldH = if (held.isEmpty()) 0f
-            else 76f + 80f + (held.size - 1) * 57f + 37f
+        val heldH = if (held.isEmpty()) 0f else 124f
         val summaryH = 76f + 82f + 4 * 58f + 20f + 85f + 46f
         val headerH = 220f
         val height = (headerH + pairH + gap + trioH + gap +
@@ -1292,58 +1274,9 @@ class MainActivity : ComponentActivity() {
         card(margin + halfW + gap, y, halfW, pairH)
         text("ক্যাশ ইন", margin + pad, y + 72f, 42f, ink, true)
         text(taka(cashInTotal()), margin + pad, y + 144f, 54f, greenC, true)
-        var ly = y + 210f
-        if (groups.isEmpty()) {
-            textFit("কোনো লেনদেন নেই", margin + pad, ly, halfW - pad * 2, 36f, muted)
-        }
-        for ((name, group) in groups) {
-            // Bordered box around each name group, gap before the next group.
-            val boxTop = ly - 42f
-            val boxH = (1 + group.size) * 56f + 24f
-            canvas.drawRoundRect(margin + pad - 14f, boxTop,
-                margin + halfW - pad + 14f, boxTop + boxH, 20f, 20f,
-                paint(1f, Color.rgb(198, 200, 214)).apply {
-                    style = Paint.Style.STROKE
-                    strokeWidth = 2.5f
-                })
-            val groupAmt = taka(group.filter { !it.personal }.sumOf { it.amount })
-            val amtW = paint(38f, greenC, true).measureText(groupAmt)
-            textFit(name, margin + pad, ly, halfW - pad * 2 - amtW - 16f, 37f, rowInk, true)
-            right(groupAmt, margin + halfW - pad, ly, 38f, greenC, true)
-            ly += 56f
-            group.forEachIndexed { i, e ->
-                val left = "${bn(i + 1)} • ${e.medium}" +
-                    if (e.personal) " Personal B2B" else ""
-                val amt = taka(e.amount)
-                val subC = light(if (e.personal) redC else greenC)
-                val aw = paint(38f, subC).measureText(amt)
-                textFit(left, margin + pad, ly, halfW - pad * 2 - aw - 16f, 37f,
-                    if (e.personal) purpleC else rowInk)
-                right(amt, margin + halfW - pad, ly, 38f, subC)
-                ly += 56f
-            }
-            ly += 42f
-        }
-
         val outX = margin + halfW + gap
         text("ক্যাশ আউট", outX + pad, y + 72f, 42f, ink, true)
         text(taka(totalOf("cash_out")), outX + pad, y + 144f, 54f, redC, true)
-        ly = y + 210f
-        if (cashOut.isEmpty()) {
-            textFit("কোনো লেনদেন নেই", outX + pad, ly, halfW - pad * 2, 36f, muted)
-        }
-        cashOut.forEachIndexed { i, e ->
-            // One line: serial • medium (last number) left, amount right.
-            val left = "${bn(i + 1)} • ${e.medium}" +
-                (if (e.lastDigit.isNotEmpty()) " (${bn(e.lastDigit)})" else "") +
-                (if (e.personal) " Personal" else "")
-            val amt = taka(e.amount)
-            val aw = paint(38f, light(redC)).measureText(amt)
-            textFit(left, outX + pad, ly, halfW - pad * 2 - aw - 16f, 37f,
-                if (e.personal) purpleC else rowInk)
-            right(amt, outX + halfW - pad, ly, 38f, light(redC))
-            ly += 56f
-        }
         y += pairH + gap
 
         // Print | Mobile recharge | Send Money, three equal columns.
@@ -1358,38 +1291,16 @@ class MainActivity : ComponentActivity() {
             card(tx, y, trioW, trioH)
             textFit(title, tx + pad, y + 76f, trioW - pad * 2, 38f, ink, true)
             textFit(taka(totalOf(type)), tx + pad, y + 146f, trioW - pad * 2, 52f, color, true)
-            var ry = y + 218f
-            val list = dayEntries(type)
-            if (list.isEmpty()) {
-                textFit("কোনো লেনদেন নেই", tx + pad, ry, trioW - pad * 2, 34f, muted)
-            }
-            for (e in list) {
-                val line = when {
-                    type == "print" -> taka(e.amount)
-                    e.personal -> "Personal ${bn(e.amount)}"
-                    else -> "${e.medium} ${bn(e.amount)}"
-                }
-                textFit(line, tx + pad, ry, trioW - pad * 2, 36f, light(color))
-                ry += 52f
-            }
             tx += trioW + gap
         }
         y += trioH + gap
 
-        // Held card only when non-empty.
+        // Held total only, and only when non-empty.
         if (held.isNotEmpty()) {
             card(margin, y, contentW, heldH)
-            text("মোবাইলে আছে", margin + pad, y + 76f, 44f, ink, true)
-            rightFit(taka(held.sumOf { it.second }), width - margin - pad, y + 76f,
+            text("মোবাইলে আছে", margin + pad, y + 80f, 44f, ink, true)
+            rightFit(taka(held.sumOf { it.second }), width - margin - pad, y + 80f,
                 contentW * 0.4f, 48f, purpleC, true)
-            var hy = y + 156f
-            for ((t, amount) in held) {
-                val amt = taka(amount)
-                val aw = paint(38f, light(purpleC)).measureText(amt)
-                textFit(t, margin + pad, hy, contentW - pad * 2 - aw - 20f, 37f, rowInk)
-                right(amt, width - margin - pad, hy, 38f, light(purpleC))
-                hy += 57f
-            }
             y += heldH + gap
         }
 
