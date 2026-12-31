@@ -721,16 +721,65 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun chooseType() {
-        val types = listOf(
-            "cash_in" to "ক্যাশ ইন", "cash_out" to "ক্যাশ আউট", "print" to "প্রিন্ট",
-            "recharge" to "মোবাইল রিচার্জ", "send" to "Send Money"
+        // iOS-style sheet: rounded card, coloured icon circles, chevrons.
+        // Same design to be used in the Space (dokaaner-hisaab) add dialog.
+        data class Opt(val type: String, val name: String, val icon: String, val color: Int)
+        val options = listOf(
+            Opt("cash_in", "ক্যাশ ইন", "↓", green),
+            Opt("cash_out", "ক্যাশ আউট", "↑", red),
+            Opt("print", "প্রিন্ট", "⎙", Color.rgb(0, 122, 255)),
+            Opt("recharge", "মোবাইল রিচার্জ", "▣", Color.rgb(0, 199, 190)),
+            Opt("send", "Send Money", "➤", Color.rgb(255, 149, 0))
         )
-        AlertDialog.Builder(this)
-            .setTitle("কী যোগ করবে?")
-            .setItems(types.map { it.second }.toTypedArray()) { _, i ->
-                editEntry(null, types[i].first)
+        val sheet = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(card, 56f)
+            setPadding(44, 40, 44, 36)
+        }
+        sheet.addView(label("কী যোগ করবে?", 20f, textMain, true))
+        sheet.addView(label("একটা বেছে নাও", 14f, textMuted).apply { setPadding(0, 8, 0, 28) })
+        lateinit var dialog: AlertDialog
+        for ((index, opt) in options.withIndex()) {
+            val iconCircle = label(opt.icon, 19f, Color.WHITE, true).apply {
+                gravity = Gravity.CENTER
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(opt.color)
+                }
+                layoutParams = LinearLayout.LayoutParams(104, 104)
             }
-            .show()
+            val nameLabel = label(opt.name, 17f, textMain, true).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+                ).apply { setMargins(32, 0, 0, 0) }
+            }
+            val chevron = label("›", 22f, textMuted, true)
+            val itemRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = rounded(chipBg, 36f)
+                setPadding(28, 26, 32, 26)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { if (index > 0) setMargins(0, 18, 0, 0) }
+                addView(iconCircle)
+                addView(nameLabel)
+                addView(chevron)
+                setOnClickListener {
+                    dialog.dismiss()
+                    editEntry(null, opt.type)
+                }
+            }
+            sheet.addView(itemRow)
+        }
+        sheet.addView(label("বাতিল", 16f, accent, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, 36, 0, 8)
+            setOnClickListener { dialog.dismiss() }
+        })
+        dialog = AlertDialog.Builder(this).setView(sheet).create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.show()
     }
 
     private fun editEntry(existing: Entry?, type: String, reuseOpen: Boolean = false) {
