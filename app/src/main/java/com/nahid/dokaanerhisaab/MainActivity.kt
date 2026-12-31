@@ -995,6 +995,16 @@ class MainActivity : ComponentActivity() {
         dialog.window?.setBackgroundDrawable(
             android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
         )
+        // Real blur behind the edit card (whole screen frosted, card stays
+        // sharp); older Android falls back to a light dim only.
+        dialog.window?.let { w ->
+            w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            w.attributes = w.attributes.apply { dimAmount = 0.35f }
+            if (Build.VERSION.SDK_INT >= 31) {
+                w.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                w.setBackgroundBlurRadius(70)
+            }
+        }
         dialog.window?.setSoftInputMode(
             WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
                 WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
