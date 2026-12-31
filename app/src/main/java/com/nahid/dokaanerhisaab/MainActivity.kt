@@ -19,6 +19,8 @@ import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
@@ -745,9 +747,24 @@ class MainActivity : ComponentActivity() {
             background = rounded(card, 48f)
             setPadding(36, 30, 36, 30)
         }
+        lateinit var dialog: AlertDialog
+        val headerRight = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(label(prettyDate(currentDate), 14f, textMuted))
+            addView(label("✕", 17f, textMuted, true).apply {
+                gravity = Gravity.CENTER
+                background = rounded(chipBg, 40f)
+                setPadding(26, 12, 26, 12)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { setMargins(18, 0, 0, 0) }
+                setOnClickListener { dialog.dismiss() }
+            })
+        }
         form.addView(row(
             label("✎  এডিট", 19f, textMain, true),
-            label(prettyDate(currentDate), 14f, textMuted)
+            headerRight
         ))
 
         // Tab chips: normal rounded corners, single line, never oval/wrapped
@@ -759,7 +776,6 @@ class MainActivity : ComponentActivity() {
             isHorizontalScrollBarEnabled = false
             addView(tabRow)
         }
-        lateinit var dialog: AlertDialog
         for ((t, name) in titles) {
             val selected = t == type
             tabRow.addView(label(name, 14f, if (selected) Color.WHITE else textMuted, true).apply {
@@ -917,14 +933,44 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        val scroll = ScrollView(this).apply { addView(form) }
-        val builder = AlertDialog.Builder(this)
-            .setView(scroll)
-            .setPositiveButton(if (existing == null) "＋ যোগ করো" else "সেভ") { _, _ ->
+        // Action buttons inside the card, with backgrounds (never floating text)
+        fun actionButton(text: String, bg: Int, fg: Int, weight: Float): TextView =
+            label(text, 16f, fg, true).apply {
+                gravity = Gravity.CENTER
+                maxLines = 1
+                background = rounded(bg, 30f)
+                setPadding(20, 30, 20, 30)
+                layoutParams = LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, weight
+                ).apply { setMargins(6, 0, 6, 0) }
+            }
+        val buttonRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 30, 0, 4)
+        }
+        if (existing != null) {
+            buttonRow.addView(actionButton("মুছো",
+                if (dark) Color.rgb(74, 32, 38) else Color.rgb(254, 226, 226), red, 1f).apply {
+                setOnClickListener {
+                    entries.remove(existing)
+                    save(); render()
+                    dialog.dismiss()
+                }
+            })
+        }
+        buttonRow.addView(actionButton("বাতিল", chipBg, textMain, 1f).apply {
+            setOnClickListener { dialog.dismiss() }
+        })
+        buttonRow.addView(actionButton(
+            if (existing == null) "＋ যোগ করো" else "সেভ", selColor, Color.WHITE, 1.4f).apply {
+            setOnClickListener {
                 val amount = amountField.text.toString().toIntOrNull()
                 if (amount == null || amount <= 0) {
-                    Toast.makeText(this, "টাকার অঙ্ক ঠিকমতো দাও", Toast.LENGTH_SHORT).show()
-                    return@setPositiveButton
+                    Toast.makeText(this@MainActivity, "টাকার অঙ্ক ঠিকমতো দাও",
+                        Toast.LENGTH_SHORT).show()
+                    amountField.requestFocus()
+                    return@setOnClickListener
                 }
                 val e = existing ?: Entry(UUID.randomUUID().toString(), type, currentDate,
                     "", "", "", 0, false, "")
@@ -937,19 +983,30 @@ class MainActivity : ComponentActivity() {
                 e.comment = commentField?.text?.toString()?.trim() ?: ""
                 if (existing == null) entries.add(e)
                 save(); render()
+                dialog.dismiss()
             }
-            .setNegativeButton("বাতিল", null)
-        if (existing != null) {
-            builder.setNeutralButton("মুছো") { _, _ ->
-                entries.remove(existing)
-                save(); render()
-            }
-        }
-        dialog = builder.create()
+        })
+        form.addView(buttonRow)
+
+        val scroll = ScrollView(this).apply { addView(form) }
+        dialog = AlertDialog.Builder(this).setView(scroll).create()
+        dialog.setCanceledOnTouchOutside(false)
+        dialog.setCancelable(false)
         dialog.window?.setBackgroundDrawable(
             android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
         )
+        dialog.window?.setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        )
         dialog.show()
+        // Focus the amount field and open the keyboard right away
+        amountField.requestFocus()
+        amountField.setSelection(amountField.text.length)
+        amountField.postDelayed({
+            val imm = getSystemService(InputMethodManager::class.java)
+            imm?.showSoftInput(amountField, InputMethodManager.SHOW_IMPLICIT)
+        }, 120)
     }
 
     // ---------- share image ----------
