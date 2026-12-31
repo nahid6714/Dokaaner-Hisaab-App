@@ -87,6 +87,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var glassContainer: FrameLayout
     private lateinit var glassBackdrop: ImageView
     private var backdropPending = false
+    // Open edit dialog + its content holder: tab switches swap the form
+    // inside the same dialog, so no reopen animation plays again.
+    private var editDialog: AlertDialog? = null
+    private var editHolder: FrameLayout? = null
 
     private val prefs by lazy { getSharedPreferences("dokaaner_hisaab", MODE_PRIVATE) }
 
@@ -729,7 +733,7 @@ class MainActivity : ComponentActivity() {
             .show()
     }
 
-    private fun editEntry(existing: Entry?, type: String) {
+    private fun editEntry(existing: Entry?, type: String, reuseOpen: Boolean = false) {
         val titles = listOf(
             "cash_in" to "ক্যাশ ইন", "cash_out" to "ক্যাশ আউট", "print" to "প্রিন্ট",
             "recharge" to "মোবাইল রিচার্জ", "send" to "Send Money"
@@ -787,7 +791,7 @@ class MainActivity : ComponentActivity() {
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply { setMargins(0, 0, 12, 0) }
                 setOnClickListener {
-                    if (!selected) { dialog.dismiss(); editEntry(null, t) }
+                    if (!selected) editEntry(null, t, reuseOpen = true)
                 }
             })
         }
@@ -928,7 +932,7 @@ class MainActivity : ComponentActivity() {
                     label("${taka(e.amount)}  ✎", 16f, selColor, true)
                 ).apply {
                     setPadding(0, 14, 0, 14)
-                    setOnClickListener { dialog.dismiss(); editEntry(e, e.type) }
+                    setOnClickListener { editEntry(e, e.type, reuseOpen = true) }
                 })
             }
         }
@@ -989,7 +993,23 @@ class MainActivity : ComponentActivity() {
         form.addView(buttonRow)
 
         val scroll = ScrollView(this).apply { addView(form) }
-        dialog = AlertDialog.Builder(this).setView(scroll).create()
+        val openDialog = editDialog
+        val holder = editHolder
+        if (reuseOpen && openDialog != null && openDialog.isShowing && holder != null) {
+            // Already open: swap only the form inside the same dialog.
+            // No dismiss/show, so the open animation does not replay.
+            dialog = openDialog
+            holder.removeAllViews()
+            holder.addView(scroll)
+            amountField.requestFocus()
+            amountField.setSelection(amountField.text.length)
+            return
+        }
+        val newHolder = FrameLayout(this).apply { addView(scroll) }
+        editHolder = newHolder
+        dialog = AlertDialog.Builder(this).setView(newHolder).create()
+        editDialog = dialog
+        dialog.setOnDismissListener { editDialog = null; editHolder = null }
         dialog.setCanceledOnTouchOutside(false)
         dialog.setCancelable(false)
         dialog.window?.setBackgroundDrawable(
