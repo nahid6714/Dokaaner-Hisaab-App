@@ -90,7 +90,8 @@ class MainActivity : ComponentActivity() {
     private val green = Color.rgb(46, 204, 143)
     private val red = Color.rgb(255, 107, 107)
     private val purple = Color.rgb(192, 132, 252)
-    private val accent = Color.rgb(14, 124, 91)
+    private val accent = Color.rgb(37, 99, 235)
+    private val chipBg get() = if (dark) Color.rgb(42, 52, 66) else Color.rgb(238, 240, 243)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -359,10 +360,10 @@ class MainActivity : ComponentActivity() {
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 setOnClickListener { action() }
             }
-        bar.addView(item("হিসাব") { currentDate = todayStr(); render() })
-        bar.addView(item("＋ যোগ") { chooseType() })
-        bar.addView(item("শেয়ার") { shareImage() })
-        bar.addView(item(if (dark) "লাইট" else "ডার্ক") {
+        bar.addView(item("⌂\nহিসাব") { currentDate = todayStr(); render() })
+        bar.addView(item("＋\nযোগ করুন") { chooseType() })
+        bar.addView(item("↗\nশেয়ার") { shareImage() })
+        bar.addView(item(if (dark) "☀\nলাইট" else "☾\nডার্ক") {
             dark = !dark
             prefs.edit().putBoolean("dark", dark).apply()
             buildUi(); render()
@@ -397,22 +398,24 @@ class MainActivity : ComponentActivity() {
         content.removeAllViews()
         rootFrame.post { updateBackdrop() }
 
-        // Title + date nav
+        // Title + date pill bar (Space app view style)
         content.addView(label("দোকানের হিসাব", 24f, textMain, true))
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 18, 0, 24)
+            background = rounded(card, 64f)
+            setPadding(18, 14, 18, 14)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(0, 20, 0, 24) }
         }
-        fun navBtn(text: String, action: () -> Unit) = Button(this).apply {
-            this.text = text
-            isAllCaps = false
-            setTextColor(textMain)
-            background = rounded(card, 40f)
+        fun navBtn(text: String, action: () -> Unit) = label(text, 20f, textMain, true).apply {
+            gravity = Gravity.CENTER
+            setPadding(26, 10, 26, 10)
             setOnClickListener { action() }
         }
         nav.addView(navBtn("‹") { currentDate = shiftDate(-1); render() })
-        val dateLabel = label(prettyDate(currentDate), 17f, textMain, true).apply {
+        val dateLabel = label("📅  " + prettyDate(currentDate), 17f, textMain, true).apply {
             gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             setOnClickListener { pickDate() }
@@ -421,10 +424,11 @@ class MainActivity : ComponentActivity() {
         nav.addView(navBtn("›") {
             if (currentDate < todayStr()) { currentDate = shiftDate(1); render() }
         })
-        nav.addView(navBtn("আজ") { currentDate = todayStr(); render() }.apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { setMargins(14, 0, 0, 0) }
+        nav.addView(label("আজ", 16f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER
+            background = rounded(accent, 56f)
+            setPadding(44, 20, 44, 20)
+            setOnClickListener { currentDate = todayStr(); render() }
         })
         content.addView(nav)
 
@@ -433,7 +437,7 @@ class MainActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(14, 124, 91), Color.rgb(10, 90, 110))
+                intArrayOf(Color.rgb(37, 99, 235), Color.rgb(14, 124, 91))
             ).apply { cornerRadius = 44f }
             setPadding(40, 34, 40, 34)
             layoutParams = LinearLayout.LayoutParams(
@@ -441,7 +445,7 @@ class MainActivity : ComponentActivity() {
             ).apply { setMargins(0, 0, 0, 24) }
         }
         hero.addView(label("ক্যাশ মোট", 15f, Color.argb(220, 255, 255, 255)))
-        hero.addView(label(taka(cashTotal()), 36f, Color.WHITE, true))
+        hero.addView(label(taka(cashTotal()), 32f, Color.WHITE, true))
         val heroSub = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         heroSub.addView(label("ক্যাশ ইন ${taka(cashInTotal())}", 14f, Color.WHITE).apply {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -450,27 +454,49 @@ class MainActivity : ComponentActivity() {
         hero.addView(heroSub)
         content.addView(hero)
 
-        // Quick add tiles
-        val tiles = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { setMargins(0, 0, 0, 24) }
+        // Summary tiles (Space app view): name, amount, line count; tap = add/edit
+        val tileData = listOf(
+            Triple("cash_in", "ক্যাশ ইন", green),
+            Triple("cash_out", "ক্যাশ আউট", red),
+            Triple("print", "প্রিন্ট", Color.rgb(59, 130, 246)),
+            Triple("recharge", "মোবাইল রিচার্জ", Color.rgb(13, 148, 136)),
+            Triple("send", "Send Money", Color.rgb(234, 88, 12)),
+            Triple("held", "মোবাইলে আছে", purple)
+        )
+        for (chunk in tileData.chunked(3)) {
+            val tiles = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { setMargins(0, 0, 0, 16) }
+            }
+            for ((type, name, color) in chunk) {
+                val amount = when (type) {
+                    "cash_in" -> cashInTotal()
+                    "held" -> heldLines().sumOf { it.second }
+                    else -> totalOf(type)
+                }
+                val count = if (type == "held") heldLines().size else dayEntries(type).size
+                val tile = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = rounded(card, 40f)
+                    setPadding(26, 24, 26, 24)
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                        .apply { setMargins(5, 0, 5, 0) }
+                    setOnClickListener {
+                        if (type == "held") editEntry(null, "cash_in") else editEntry(null, type)
+                    }
+                }
+                tile.addView(label(name, 14f, textMain, true).apply { maxLines = 1 })
+                tile.addView(label(taka(amount), 17f, color, true).apply { setPadding(0, 8, 0, 4) })
+                tile.addView(label("${bn(count)}টা লাইন", 12f, textMuted))
+                tiles.addView(tile)
+            }
+            content.addView(tiles)
         }
-        for ((type, name) in listOf(
-            "cash_in" to "ক্যাশ ইন", "cash_out" to "ক্যাশ আউট", "print" to "প্রিন্ট",
-            "recharge" to "রিচার্জ", "send" to "Send Money"
-        )) {
-            tiles.addView(label("＋\n$name", 13f, textMain, true).apply {
-                gravity = Gravity.CENTER
-                background = rounded(card, 32f)
-                setPadding(4, 22, 4, 22)
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                    .apply { setMargins(5, 0, 5, 0) }
-                setOnClickListener { editEntry(null, type) }
-            })
-        }
-        content.addView(tiles)
+        content.addView(label("বিস্তারিত হিসাব", 18f, textMain, true).apply {
+            setPadding(4, 10, 0, 18)
+        })
 
         content.addView(cashInCard())
         content.addView(simpleCard("ক্যাশ আউট", "cash_out", red))
@@ -515,7 +541,7 @@ class MainActivity : ComponentActivity() {
             label(taka(cashInTotal()), 18f, green, true)))
         val list = dayEntries("cash_in")
         if (list.isEmpty()) {
-            card.addView(label("কোনো এন্ট্রি নেই", 14f, textMuted).apply { setPadding(0, 14, 0, 0) })
+            card.addView(label("${bn(0)}টা লাইন", 14f, textMuted).apply { setPadding(0, 14, 0, 0) })
             return card
         }
         val groups = list.groupBy { it.name.ifEmpty { "নাম ছাড়া" } }
@@ -544,7 +570,7 @@ class MainActivity : ComponentActivity() {
             label(taka(totalOf(type)), 18f, color, true)))
         val list = dayEntries(type)
         if (list.isEmpty()) {
-            card.addView(label("কোনো এন্ট্রি নেই", 14f, textMuted).apply { setPadding(0, 14, 0, 0) })
+            card.addView(label("${bn(0)}টা লাইন", 14f, textMuted).apply { setPadding(0, 14, 0, 0) })
         } else {
             list.forEachIndexed { i, e -> card.addView(entryLine(e, i, color)) }
         }
@@ -587,7 +613,7 @@ class MainActivity : ComponentActivity() {
         card.addView(row(label("মোবাইলে আছে", 18f, textMain, true),
             label(taka(lines.sumOf { it.second }), 18f, purple, true)))
         if (lines.isEmpty()) {
-            card.addView(label("কিছু নেই", 14f, textMuted).apply { setPadding(0, 14, 0, 0) })
+            card.addView(label("${bn(0)}টা লাইন", 14f, textMuted).apply { setPadding(0, 14, 0, 0) })
         } else {
             for ((text, amount) in lines) {
                 card.addView(row(label(text, 14f, textMain),
@@ -640,23 +666,84 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun editEntry(existing: Entry?, type: String) {
-        val titles = mapOf(
+        val titles = listOf(
             "cash_in" to "ক্যাশ ইন", "cash_out" to "ক্যাশ আউট", "print" to "প্রিন্ট",
             "recharge" to "মোবাইল রিচার্জ", "send" to "Send Money"
         )
+        val typeColors = mapOf(
+            "cash_in" to green, "cash_out" to red, "print" to Color.rgb(59, 130, 246),
+            "recharge" to Color.rgb(13, 148, 136), "send" to Color.rgb(234, 88, 12)
+        )
+        val selColor = typeColors[type] ?: accent
+        var selectedMedium = existing?.medium?.ifEmpty { "বিকাশ" } ?: "বিকাশ"
+        var personal = existing?.personal ?: false
+
         val form = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(48, 24, 48, 8)
+            background = rounded(card, 48f)
+            setPadding(36, 30, 36, 30)
         }
+        form.addView(row(
+            label("✎  এডিট", 19f, textMain, true),
+            label(prettyDate(currentDate), 14f, textMuted)
+        ))
+
+        // Tab chips: normal rounded corners, single line, never oval/wrapped
+        val tabRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, 24, 0, 8)
+        }
+        val tabScroll = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(tabRow)
+        }
+        lateinit var dialog: AlertDialog
+        for ((t, name) in titles) {
+            val selected = t == type
+            tabRow.addView(label(name, 14f, if (selected) Color.WHITE else textMuted, true).apply {
+                maxLines = 1
+                gravity = Gravity.CENTER
+                background = rounded(if (selected) (typeColors[t] ?: accent) else chipBg, 26f)
+                setPadding(30, 20, 30, 20)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { setMargins(0, 0, 12, 0) }
+                setOnClickListener {
+                    if (!selected) { dialog.dismiss(); editEntry(null, t) }
+                }
+            })
+        }
+        form.addView(tabScroll)
+
         fun field(hint: String, value: String, numeric: Boolean = false): EditText =
             EditText(this).apply {
                 this.hint = hint
                 setText(value)
+                textSize = 16f
+                setTextColor(textMain)
+                setHintTextColor(textMuted)
+                background = rounded(chipBg, 28f)
+                setPadding(30, 26, 30, 26)
                 if (numeric) inputType = InputType.TYPE_CLASS_NUMBER
             }
 
+        // Amount + digit side by side, save + button
         val amountField = field("টাকা", existing?.amount?.toString() ?: "", true)
-        form.addView(amountField)
+        var digitField: EditText? = null
+        val amountRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 16, 0, 0)
+        }
+        amountField.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.6f)
+        amountRow.addView(amountField)
+        if (type == "cash_out" || type == "recharge" || type == "send") {
+            digitField = field("ডিজিট", existing?.lastDigit ?: "", true)
+            digitField.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                .apply { setMargins(14, 0, 0, 0) }
+            amountRow.addView(digitField)
+        }
+        form.addView(amountRow)
 
         var nameField: AutoCompleteTextView? = null
         if (type == "cash_in") {
@@ -665,51 +752,113 @@ class MainActivity : ComponentActivity() {
             nameField = AutoCompleteTextView(this).apply {
                 hint = "নাম"
                 setText(existing?.name ?: "")
+                textSize = 16f
+                setTextColor(textMain)
+                setHintTextColor(textMuted)
+                background = rounded(chipBg, 28f)
+                setPadding(30, 26, 30, 26)
                 setAdapter(ArrayAdapter(this@MainActivity,
                     android.R.layout.simple_dropdown_item_1line, names))
                 threshold = 0
                 setOnClickListener { showDropDown() }
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { setMargins(0, 14, 0, 0) }
             }
             form.addView(nameField)
         }
 
-        var mediumSpinner: Spinner? = null
+        // Medium chips
         if (type != "print") {
-            val mediums = listOf("বিকাশ", "নগদ", "রকেট", "উপায়", "অন্য")
-            mediumSpinner = Spinner(this).apply {
-                adapter = ArrayAdapter(this@MainActivity,
-                    android.R.layout.simple_spinner_dropdown_item, mediums)
-                val idx = mediums.indexOf(existing?.medium ?: "বিকাশ")
-                if (idx >= 0) setSelection(idx)
+            val mediumRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, 22, 0, 0)
             }
-            form.addView(mediumSpinner)
-        }
-
-        var digitField: EditText? = null
-        if (type == "cash_out" || type == "recharge" || type == "send") {
-            digitField = field("লাস্ট ডিজিট", existing?.lastDigit ?: "", true)
-            form.addView(digitField)
-        }
-
-        var personalBox: CheckBox? = null
-        if (type != "print") {
-            personalBox = CheckBox(this).apply {
-                text = if (type == "cash_in") "Personal (B2B)" else "Personal"
-                isChecked = existing?.personal ?: false
+            mediumRow.addView(label("মাধ্যম", 14f, textMuted, true).apply {
+                setPadding(0, 0, 16, 0)
+            })
+            val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            fun refreshChips() {
+                chips.removeAllViews()
+                for (m in listOf("বিকাশ", "নগদ", "রকেট", "উপায়", "অন্য")) {
+                    val selected = m == selectedMedium
+                    chips.addView(label("● $m", 14f,
+                        if (selected) Color.WHITE else textMain, selected).apply {
+                        maxLines = 1
+                        background = rounded(if (selected) selColor else chipBg, 40f)
+                        setPadding(28, 18, 28, 18)
+                        layoutParams = LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                        ).apply { setMargins(0, 0, 10, 0) }
+                        setOnClickListener { selectedMedium = m; refreshChips() }
+                    })
+                }
             }
-            form.addView(personalBox)
+            refreshChips()
+            mediumRow.addView(android.widget.HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(chips)
+            })
+            form.addView(mediumRow)
+
+            // Personal chip
+            lateinit var personalChip: TextView
+            fun refreshPersonal() {
+                personalChip.text = if (type == "cash_in") "Personal (B2B)" else "Personal"
+                personalChip.setTextColor(if (personal) Color.WHITE else textMuted)
+                personalChip.background = rounded(if (personal) purple else chipBg, 40f)
+            }
+            personalChip = label("Personal", 14f, textMuted, true).apply {
+                gravity = Gravity.CENTER
+                setPadding(44, 20, 44, 20)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { setMargins(0, 18, 0, 0) }
+                setOnClickListener { personal = !personal; refreshPersonal() }
+            }
+            refreshPersonal()
+            form.addView(personalChip)
         }
 
         var commentField: EditText? = null
         if (type == "cash_in") {
             commentField = field("কমেন্ট (ঐচ্ছিক)", existing?.comment ?: "")
+            commentField.layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { setMargins(0, 14, 0, 0) }
             form.addView(commentField)
         }
 
+        // Existing lines of this type, tap to edit
+        val lines = dayEntries(type)
+        if (lines.isNotEmpty()) {
+            form.addView(View(this).apply {
+                setBackgroundColor(if (dark) Color.rgb(52, 64, 80) else Color.rgb(228, 232, 238))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 2
+                ).apply { setMargins(0, 26, 0, 6) }
+            })
+            lines.forEachIndexed { i, e ->
+                val left = StringBuilder("${bn(i + 1)}")
+                if (e.medium.isNotEmpty()) left.append("   ● ")
+                if (e.personal) left.append("Personal")
+                else if (e.medium.isNotEmpty()) left.append(e.medium)
+                if (e.lastDigit.isNotEmpty()) left.append("  ··${bn(e.lastDigit)}")
+                form.addView(row(
+                    label(left.toString(), 15f, if (e.personal) purple else textMain),
+                    label("${taka(e.amount)}  ✎", 16f, selColor, true)
+                ).apply {
+                    setPadding(0, 14, 0, 14)
+                    setOnClickListener { dialog.dismiss(); editEntry(e, e.type) }
+                })
+            }
+        }
+
+        val scroll = ScrollView(this).apply { addView(form) }
         val builder = AlertDialog.Builder(this)
-            .setTitle((if (existing == null) "যোগ: " else "এডিট: ") + titles[type])
-            .setView(form)
-            .setPositiveButton("সেভ") { _, _ ->
+            .setView(scroll)
+            .setPositiveButton(if (existing == null) "＋ যোগ করো" else "সেভ") { _, _ ->
                 val amount = amountField.text.toString().toIntOrNull()
                 if (amount == null || amount <= 0) {
                     Toast.makeText(this, "টাকার অঙ্ক ঠিকমতো দাও", Toast.LENGTH_SHORT).show()
@@ -720,9 +869,9 @@ class MainActivity : ComponentActivity() {
                 e.type = type
                 e.amount = amount
                 e.name = nameField?.text?.toString()?.trim() ?: ""
-                e.medium = mediumSpinner?.selectedItem?.toString() ?: ""
+                e.medium = if (type == "print") "" else selectedMedium
                 e.lastDigit = digitField?.text?.toString()?.trim() ?: ""
-                e.personal = personalBox?.isChecked ?: false
+                e.personal = if (type == "print") false else personal
                 e.comment = commentField?.text?.toString()?.trim() ?: ""
                 if (existing == null) entries.add(e)
                 save(); render()
@@ -734,7 +883,11 @@ class MainActivity : ComponentActivity() {
                 save(); render()
             }
         }
-        builder.show()
+        dialog = builder.create()
+        dialog.window?.setBackgroundDrawable(
+            android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+        )
+        dialog.show()
     }
 
     // ---------- share image ----------
