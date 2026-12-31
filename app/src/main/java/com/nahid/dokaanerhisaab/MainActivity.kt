@@ -637,8 +637,8 @@ class MainActivity : ComponentActivity() {
             content.addView(tiles)
         }
         // Details of every open shortcut, in tile order, below the tiles.
-        // All open = the full old view (with the summary at the end);
-        // all closed = tiles only.
+        // The summary (সব মিলিয়ে হিসাব) is always shown at the end,
+        // whatever the toggle / shortcut state.
         for (type in allDetailTypes) {
             if (type !in expandedTypes) continue
             when (type) {
@@ -650,9 +650,7 @@ class MainActivity : ComponentActivity() {
                 "held" -> content.addView(heldCard())
             }
         }
-        if (expandedTypes.containsAll(allDetailTypes)) {
-            content.addView(summaryCard())
-        }
+        content.addView(summaryCard())
     }
 
     private fun entryLine(e: Entry, index: Int, amountColor: Int): View {
