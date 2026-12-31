@@ -93,7 +93,6 @@ class MainActivity : ComponentActivity() {
     private lateinit var rootFrame: FrameLayout
     private lateinit var scrollView: ScrollView
     private lateinit var glassContainer: FrameLayout
-    private lateinit var glassBackdrop: ImageView
     // Open edit dialog + its content holder: tab switches swap the form
     // inside the same dialog, so no reopen animation plays again.
     private var editDialog: AlertDialog? = null
@@ -409,8 +408,8 @@ class MainActivity : ComponentActivity() {
             setPadding(24, 18, 24, 18)
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                if (dark) intArrayOf(Color.argb(105, 70, 82, 100), Color.argb(80, 30, 38, 50))
-                else intArrayOf(Color.argb(95, 255, 255, 255), Color.argb(65, 235, 240, 248))
+                if (dark) intArrayOf(Color.argb(235, 52, 62, 78), Color.argb(235, 30, 38, 50))
+                else intArrayOf(Color.argb(240, 255, 255, 255), Color.argb(240, 238, 243, 250))
             ).apply {
                 cornerRadius = 64f
                 setStroke(2, if (dark) Color.argb(110, 255, 255, 255) else Color.argb(120, 255, 255, 255))
@@ -421,9 +420,11 @@ class MainActivity : ComponentActivity() {
             )
         }
         fun item(text: String, action: () -> Unit): TextView =
-            label(text, 15f, textMain, true).apply {
+            label(text, 14f, textMain, true).apply {
                 gravity = Gravity.CENTER
-                setPadding(8, 14, 8, 14)
+                includeFontPadding = true
+                setLineSpacing(0f, 1.15f)
+                setPadding(8, 16, 8, 16)
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 setOnClickListener { action() }
             }
@@ -435,13 +436,9 @@ class MainActivity : ComponentActivity() {
             prefs.edit().putBoolean("dark", dark).apply()
             buildUi(); render()
         })
-        glassBackdrop = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.FIT_XY
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        }
+        // No backdrop ImageView: the empty MATCH_PARENT image inside a
+        // WRAP_CONTENT container rendered as a white slab behind the
+        // labels on the POCO X5 (screenshot 1 Jan 2027). Tint-only bar.
         glassContainer = FrameLayout(this).apply {
             elevation = 24f
             clipToOutline = true
@@ -454,7 +451,6 @@ class MainActivity : ComponentActivity() {
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM
             ).apply { setMargins(36, 0, 36, 40) }
-            addView(glassBackdrop)
             addView(bar)
         }
         return glassContainer
