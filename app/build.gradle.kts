@@ -19,8 +19,8 @@ android {
         buildConfigField("String", "SYNC_KEY", "\"${System.getenv("SYNC_KEY") ?: ""}\"")
         buildConfigField("String", "SYNC_URL", "\"https://dokan.techmission.store/api.php\"")
         targetSdk = 35
-        versionCode = 21
-        versionName = "1.5.15"
+        versionCode = 22
+        versionName = "1.5.16"
     }
 
     if (hasReleaseKey) {
