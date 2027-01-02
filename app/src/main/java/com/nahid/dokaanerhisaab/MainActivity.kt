@@ -564,7 +564,7 @@ class MainActivity : ComponentActivity() {
             Triple("cash_in", "ক্যাশ ইন", green),
             Triple("cash_out", "ক্যাশ আউট", red),
             Triple("print", "প্রিন্ট", Color.rgb(0, 122, 255)),
-            Triple("recharge", "মোবাইল রিচার্জ", Color.rgb(0, 199, 190)),
+            Triple("recharge", "রিচার্জ", Color.rgb(0, 199, 190)),
             Triple("send", "Send Money", Color.rgb(255, 149, 0)),
             Triple("held", "মোবাইলে আছে", purple)
         )
@@ -1262,7 +1262,7 @@ class MainActivity : ComponentActivity() {
             Triple("cash_in", "ক্যাশ ইন", greenC),
             Triple("cash_out", "ক্যাশ আউট", redC),
             Triple("print", "প্রিন্ট", blueC),
-            Triple("recharge", "মোবাইল রিচার্জ", tealC),
+            Triple("recharge", "রিচার্জ", tealC),
             Triple("send", "Send Money", orangeC),
             Triple("held", "মোবাইলে আছে", purpleC)
         )
