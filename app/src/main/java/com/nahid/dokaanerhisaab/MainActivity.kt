@@ -314,9 +314,18 @@ class MainActivity : ComponentActivity() {
      * not left at the shop or handed to the owner), so a later date still
      * shows the balance carried from previous days, up to that date.
      */
-    private fun heldLines(): List<Pair<String, Int>> {
+    /** All held lines up to currentDate: their sum is the total balance. */
+    private fun heldLines(): List<Pair<String, Int>> = heldLinesUpTo(currentDate)
+
+    /** Only currentDate's held transactions, for display in the card. */
+    private fun heldDayLines(): List<Pair<String, Int>> =
+        heldLinesUpTo(currentDate, onlyDate = currentDate)
+
+    private fun heldLinesUpTo(upTo: String, onlyDate: String? = null): List<Pair<String, Int>> {
         val lines = mutableListOf<Pair<String, Int>>()
-        for (e in entries.filter { it.date <= currentDate }.sortedBy { it.date }) {
+        for (e in entries.filter {
+            it.date <= upTo && (onlyDate == null || it.date == onlyDate)
+        }.sortedBy { it.date }) {
             if (!e.personal) continue
             when (e.type) {
                 "cash_in" -> lines.add("${e.name.ifEmpty { "কাস্টমার" }} — নাহিদের ${e.medium}ে আছে (B2B)" to e.amount)
@@ -581,7 +590,7 @@ class MainActivity : ComponentActivity() {
                     "held" -> heldLines().sumOf { it.second }
                     else -> totalOf(type)
                 }
-                val count = if (type == "held") heldLines().size else dayEntries(type).size
+                val count = if (type == "held") heldDayLines().size else dayEntries(type).size
                 val tile = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     background = rounded(card, 40f,
@@ -734,9 +743,11 @@ class MainActivity : ComponentActivity() {
 
     private fun heldCard(): View {
         val card = cardView()
-        val lines = heldLines()
+        // Total balance always (carried from previous days); the lines
+        // below show only this date's transactions (Nahid, 2 Jan 2027).
+        val lines = heldDayLines()
         card.addView(row(label("মোবাইলে আছে", 18f, textMain, true),
-            label(taka(lines.sumOf { it.second }), 18f, purple, true)))
+            label(taka(heldLines().sumOf { it.second }), 18f, purple, true)))
         if (lines.isEmpty()) {
             card.addView(label("${bn(0)}টা লাইন", 14f, textMuted).apply { setPadding(0, 14, 0, 0) })
         } else {
@@ -1275,7 +1286,7 @@ class MainActivity : ComponentActivity() {
                     "held" -> heldLines().sumOf { it.second }
                     else -> totalOf(type)
                 }
-                val count = if (type == "held") heldLines().size else dayEntries(type).size
+                val count = if (type == "held") heldDayLines().size else dayEntries(type).size
                 card(tx, y, tileW, tileH)
                 textFit(name, tx + 28f, y + 62f, tileW - 56f, 40f, ink, true)
                 textFit(taka(amount), tx + 28f, y + 128f, tileW - 56f, 46f, color, true)
